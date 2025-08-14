@@ -227,7 +227,7 @@ const NewEntry: React.FC = () => {
         </div>
 
         {/* Main Form */}
-        <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border space-y-6 transition-colors duration-300">
+        <div className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border space-y-6 transition-colors duration-300">
           {/* Emotion Selection */}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-dark-text-primary mb-3 transition-colors duration-300">
@@ -299,7 +299,7 @@ const NewEntry: React.FC = () => {
           </div>
 
           {/* Media Attachments */}
-          <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
+          <div className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
             <h2 className="font-sans text-lg font-semibold text-gray-800 dark:text-dark-text-primary mb-4 transition-colors duration-300">Add Media</h2>
             
             <div className="space-y-4">

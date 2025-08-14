@@ -223,7 +223,7 @@ const Trends: React.FC = () => {
           </div>
 
           {/* Time Range Selector */}
-          <div className="flex bg-white/80 dark:bg-dark-bg-secondary/80 rounded-lg p-1 transition-colors duration-300">
+          <div className="flex bg-white/80 dark:bg-dark-bg-primary rounded-lg p-1 transition-colors duration-300">
             {Object.entries(timeRangeOptions).map(([key, option]) => (
               <button
                 key={key}
@@ -255,7 +255,7 @@ const Trends: React.FC = () => {
           <div className="space-y-6">
             {/* Stats Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
+              <div className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-sans text-sm text-gray-600 dark:text-dark-text-secondary transition-colors duration-300">Average Intensity</p>
@@ -267,7 +267,7 @@ const Trends: React.FC = () => {
                 </div>
               </div>
 
-              <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
+              <div className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-sans text-sm text-gray-600 dark:text-dark-text-secondary transition-colors duration-300">Total Entries</p>
@@ -277,7 +277,7 @@ const Trends: React.FC = () => {
                 </div>
               </div>
 
-              <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
+              <div className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-sans text-sm text-gray-600 dark:text-dark-text-secondary transition-colors duration-300">Most Common</p>
@@ -296,7 +296,7 @@ const Trends: React.FC = () => {
                 </div>
               </div>
 
-              <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
+              <div className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-sans text-sm text-gray-600 dark:text-dark-text-secondary transition-colors duration-300">Trend</p>
@@ -316,7 +316,7 @@ const Trends: React.FC = () => {
             </div>
 
             {/* Line Chart */}
-            <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
+            <div className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="font-display text-xl font-semibold text-gray-800 dark:text-dark-text-primary transition-colors duration-300">Mood Trends</h2>
                 <div className="flex bg-gray-100 dark:bg-dark-bg-tertiary rounded-lg p-1 transition-colors duration-300">
@@ -374,7 +374,7 @@ const Trends: React.FC = () => {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Emotion Breakdown */}
-              <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
+              <div className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
                 <h2 className="font-display text-xl font-semibold text-gray-800 dark:text-dark-text-primary mb-6 transition-colors duration-300">Emotion Breakdown</h2>
                 <div className="h-80">
                   <Pie
@@ -397,7 +397,7 @@ const Trends: React.FC = () => {
               </div>
 
               {/* Word Cloud */}
-              <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
+              <div className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
                 <h2 className="font-display text-xl font-semibold text-gray-800 dark:text-dark-text-primary mb-6 transition-colors duration-300">Common Words</h2>
                 <div className="flex flex-wrap gap-2 justify-center">
                   {wordCloudData.map(({ word, count }) => {

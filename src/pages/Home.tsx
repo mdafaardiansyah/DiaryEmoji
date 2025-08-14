@@ -7,6 +7,7 @@ import { MoodEntry, MoodStreak } from '../types'
 import { getEmotionConfig } from '../constants/emotions'
 import { format } from 'date-fns'
 import MoodEntryModal from '../components/MoodEntryModal'
+import ProfileMenu from '../components/ProfileMenu'
 
 const Home: React.FC = () => {
   const { user, loading: authLoading } = useAuth()
@@ -71,13 +72,21 @@ const Home: React.FC = () => {
     <div className="min-h-screen bg-gradient-to-br from-[#F1FAEE] via-[#A8DADC] to-[#E9C46A] dark:from-dark-bg-primary dark:via-dark-bg-secondary dark:to-dark-bg-tertiary p-4 transition-colors duration-300">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="font-display text-3xl font-semibold text-gray-800 dark:text-dark-text-primary mb-2 transition-colors duration-300">
-            Welcome back! 👋
-          </h1>
-          <p className="font-sans text-gray-600 dark:text-dark-text-secondary transition-colors duration-300">
-            How are you feeling today?
-          </p>
+        <div className="relative mb-8">
+          {/* Profile Menu */}
+          <div className="absolute top-0 right-0">
+            <ProfileMenu />
+          </div>
+          
+          {/* Welcome Text */}
+          <div className="text-center">
+            <h1 className="font-display text-3xl font-semibold text-gray-800 dark:text-dark-text-primary mb-2 transition-colors duration-300">
+              Welcome back! 👋
+            </h1>
+            <p className="font-sans text-gray-600 dark:text-dark-text-secondary transition-colors duration-300">
+              How are you feeling today?
+            </p>
+          </div>
         </div>
 
         {/* Quick Entry Button */}
@@ -96,7 +105,7 @@ const Home: React.FC = () => {
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
           {/* Current Streak */}
-          <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
+          <div className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
             <div className="flex items-center space-x-3 mb-2">
               <Flame className="w-6 h-6 text-orange-500 dark:text-dark-accent-secondary" />
               <h3 className="font-semibold text-gray-800 dark:text-dark-text-primary transition-colors duration-300">Current Streak</h3>
@@ -107,7 +116,7 @@ const Home: React.FC = () => {
           </div>
 
           {/* Longest Streak */}
-          <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
+          <div className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
             <div className="flex items-center space-x-3 mb-2">
               <TrendingUp className="w-6 h-6 text-green-500 dark:text-dark-accent-tertiary" />
               <h3 className="font-semibold text-gray-800 dark:text-dark-text-primary transition-colors duration-300">Best Streak</h3>
@@ -118,7 +127,7 @@ const Home: React.FC = () => {
           </div>
 
           {/* Total Entries */}
-          <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
+          <div className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
             <div className="flex items-center space-x-3 mb-2">
               <Calendar className="w-6 h-6 text-blue-500 dark:text-dark-accent-primary" />
               <h3 className="font-semibold text-gray-800 dark:text-dark-text-primary transition-colors duration-300">Total Entries</h3>
@@ -206,7 +215,7 @@ const Home: React.FC = () => {
         <div className="grid grid-cols-2 gap-4 mt-8">
           <Link
             to="/history"
-            className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border hover:shadow-xl transition-all transform hover:scale-105"
+            className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border hover:shadow-xl transition-all transform hover:scale-105"
           >
             <div className="text-center">
               <Calendar className="w-8 h-8 text-[#A8DADC] dark:text-dark-accent-primary mx-auto mb-2 transition-colors duration-300" />
@@ -217,7 +226,7 @@ const Home: React.FC = () => {
 
           <Link
             to="/trends"
-            className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border hover:shadow-xl transition-all transform hover:scale-105"
+            className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border hover:shadow-xl transition-all transform hover:scale-105"
           >
             <div className="text-center">
               <TrendingUp className="w-8 h-8 text-[#A8DADC] dark:text-dark-accent-primary mx-auto mb-2 transition-colors duration-300" />

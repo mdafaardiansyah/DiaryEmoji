@@ -201,12 +201,12 @@ const Settings: React.FC = () => {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#F1FAEE] to-[#A8DADC] flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-br from-[#F1FAEE] to-[#A8DADC] dark:from-dark-bg-primary dark:to-dark-bg-secondary flex items-center justify-center p-4">
         <div className="text-center">
-          <h2 className="font-display text-2xl font-semibold text-gray-800 mb-4">Please log in to access settings</h2>
+          <h2 className="font-display text-2xl font-semibold text-gray-800 dark:text-dark-text-primary mb-4">Please log in to access settings</h2>
           <button
             onClick={() => navigate('/auth')}
-            className="bg-[#E9C46A] hover:bg-[#E9C46A]/90 text-gray-800 font-semibold py-2 px-4 rounded-lg transition-colors"
+            className="bg-[#E9C46A] hover:bg-[#E9C46A]/90 dark:bg-dark-accent-primary dark:hover:bg-dark-accent-primary/90 text-gray-800 dark:text-dark-text-primary font-semibold py-2 px-4 rounded-lg transition-colors"
           >
             Go to Login
           </button>
@@ -217,66 +217,66 @@ const Settings: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#F1FAEE] to-[#A8DADC] flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-br from-[#F1FAEE] to-[#A8DADC] dark:from-dark-bg-primary dark:to-dark-bg-secondary flex items-center justify-center p-4">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#E9C46A] mx-auto"></div>
-          <p className="font-sans text-gray-600 mt-2">Loading settings...</p>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#E9C46A] dark:border-dark-accent-primary mx-auto"></div>
+          <p className="font-sans text-gray-600 dark:text-dark-text-secondary mt-2">Loading settings...</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#F1FAEE] to-[#A8DADC] p-4">
+    <div className="min-h-screen bg-gradient-to-br from-[#F1FAEE] to-[#A8DADC] dark:from-dark-bg-primary dark:to-dark-bg-secondary p-4">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
         <div className="flex items-center mb-6">
           <button
             onClick={() => navigate('/')}
-            className="p-2 hover:bg-white/20 rounded-lg transition-colors mr-3"
+            className="p-2 hover:bg-white/20 dark:hover:bg-dark-surface/20 rounded-lg transition-colors mr-3"
           >
-            <ArrowLeft className="w-6 h-6 text-gray-700" />
+            <ArrowLeft className="w-6 h-6 text-gray-700 dark:text-dark-text-primary" />
           </button>
-          <h1 className="font-display text-2xl font-semibold text-gray-800">Settings</h1>
+          <h1 className="font-display text-2xl font-semibold text-gray-800 dark:text-dark-text-primary">Settings</h1>
         </div>
 
         <div className="space-y-6">
           {/* Profile Section */}
-          <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
+          <div className="bg-white/80 dark:bg-dark-surface/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
             <div className="flex items-center space-x-4 mb-6">
-              <div className="w-12 h-12 bg-[#E9C46A] rounded-full flex items-center justify-center">
-                <User className="w-6 h-6 text-gray-800" />
+              <div className="w-12 h-12 bg-[#E9C46A] dark:bg-dark-accent-primary rounded-full flex items-center justify-center">
+                <User className="w-6 h-6 text-gray-800 dark:text-dark-text-primary" />
               </div>
               <div>
-                <h2 className="font-display text-xl font-semibold text-gray-800">Profile</h2>
-                <p className="font-sans text-gray-600">{user.email}</p>
+                <h2 className="font-display text-xl font-semibold text-gray-900 dark:text-black">Profile</h2>
+                <p className="font-sans text-gray-700 dark:text-black">{user.email}</p>
               </div>
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
-              <div className="p-4 bg-gray-50 rounded-lg">
-                <p className="text-2xl font-bold text-gray-800">{entries.length}</p>
-                <p className="font-sans text-sm text-gray-600">Total Entries</p>
+              <div className="p-4 bg-gray-50 dark:bg-dark-bg-secondary rounded-lg">
+                <p className="text-2xl font-bold text-gray-800 dark:text-dark-text-primary">{entries.length}</p>
+                <p className="font-sans text-sm text-gray-600 dark:text-dark-text-secondary">Total Entries</p>
               </div>
-              <div className="p-4 bg-gray-50 rounded-lg">
-                <p className="text-2xl font-bold text-gray-800">
+              <div className="p-4 bg-gray-50 dark:bg-dark-bg-secondary rounded-lg">
+                <p className="text-2xl font-bold text-gray-800 dark:text-dark-text-primary">
                   {Math.floor((Date.now() - new Date(user.created_at || '').getTime()) / (1000 * 60 * 60 * 24))}
                 </p>
-                <p className="font-sans text-sm text-gray-600">Days Active</p>
+                <p className="font-sans text-sm text-gray-600 dark:text-dark-text-secondary">Days Active</p>
               </div>
-              <div className="p-4 bg-gray-50 rounded-lg">
-                <p className="text-2xl font-bold text-gray-800">
+              <div className="p-4 bg-gray-50 dark:bg-dark-bg-secondary rounded-lg">
+                <p className="text-2xl font-bold text-gray-800 dark:text-dark-text-primary">
                   {entries.length > 0 ? (entries.reduce((sum, entry) => sum + entry.mood_intensity, 0) / entries.length).toFixed(1) : '0'}
                 </p>
-                <p className="font-sans text-sm text-gray-600">Avg. Intensity</p>
+                <p className="font-sans text-sm text-gray-600 dark:text-dark-text-secondary">Avg. Intensity</p>
               </div>
             </div>
           </div>
 
           {/* Preferences */}
           {preferences && (
-            <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
-              <h2 className="font-display text-xl font-semibold text-gray-800 mb-6">Preferences</h2>
+            <div className="bg-white/80 dark:bg-dark-surface/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
+              <h2 className="font-display text-xl font-semibold text-gray-900 dark:text-black mb-6">Preferences</h2>
               
               <div className="space-y-6">
                 {/* Theme Toggle */}
@@ -288,8 +288,8 @@ const Settings: React.FC = () => {
                       <Sun className="w-5 h-5 text-primary-500" />
                     )}
                     <div>
-                      <p className="font-sans font-medium text-gray-800 dark:text-dark-text-primary">Dark Mode</p>
-                      <p className="font-sans text-sm text-gray-600 dark:text-dark-text-secondary">Toggle between light and dark themes</p>
+                      <p className="font-sans font-medium text-gray-900 dark:text-black">Dark Mode</p>
+                      <p className="font-sans text-sm text-gray-700 dark:text-black">Toggle between light and dark themes</p>
                     </div>
                   </div>
                   <button
@@ -313,10 +313,10 @@ const Settings: React.FC = () => {
                 {/* Notifications */}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
-                    <Bell className="w-5 h-5 text-gray-600" />
+                    <Bell className="w-5 h-5 text-gray-700 dark:text-black" />
                     <div>
-                      <p className="font-sans font-medium text-gray-800">Notifications</p>
-                      <p className="font-sans text-sm text-gray-600">Enable daily mood reminders</p>
+                      <p className="font-sans font-medium text-gray-900 dark:text-black">Notifications</p>
+                      <p className="font-sans text-sm text-gray-700 dark:text-black">Enable daily mood reminders</p>
                     </div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
@@ -332,7 +332,7 @@ const Settings: React.FC = () => {
                       className="sr-only peer"
                       disabled={saving}
                     />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-[#E9C46A]/25 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#E9C46A]"></div>
+                    <div className="w-11 h-6 bg-gray-200 dark:bg-dark-bg-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-[#E9C46A]/25 dark:peer-focus:ring-dark-accent-primary/25 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 dark:after:border-dark-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#E9C46A] dark:peer-checked:bg-dark-accent-primary"></div>
                   </label>
                 </div>
 
@@ -342,8 +342,8 @@ const Settings: React.FC = () => {
                     <div className="flex items-center space-x-3">
                       <div className="w-5 h-5" /> {/* Spacer */}
                       <div>
-                        <p className="font-sans font-medium text-gray-800">Reminder Time</p>
-                        <p className="font-sans text-sm text-gray-600">When to send daily reminders</p>
+                        <p className="font-sans font-medium text-gray-900 dark:text-black">Reminder Time</p>
+                        <p className="font-sans text-sm text-gray-700 dark:text-black">When to send daily reminders</p>
                       </div>
                     </div>
                     <input
@@ -355,7 +355,7 @@ const Settings: React.FC = () => {
                           reminder_time: e.target.value
                         }
                       })}
-                      className="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#E9C46A] focus:border-transparent outline-none"
+                      className="px-3 py-2 border border-gray-200 dark:border-dark-border dark:bg-dark-bg-secondary dark:text-dark-text-primary rounded-lg focus:ring-2 focus:ring-[#E9C46A] dark:focus:ring-dark-accent-primary focus:border-transparent outline-none"
                       disabled={saving}
                     />
                   </div>
@@ -364,16 +364,16 @@ const Settings: React.FC = () => {
                 {/* Data Retention */}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
-                    <Shield className="w-5 h-5 text-gray-600" />
+                    <Shield className="w-5 h-5 text-gray-700 dark:text-black" />
                     <div>
-                      <p className="font-sans font-medium text-gray-800">Data Retention</p>
-                      <p className="font-sans text-sm text-gray-600">How long to keep your data</p>
+                      <p className="font-sans font-medium text-gray-900 dark:text-black">Data Retention</p>
+                      <p className="font-sans text-sm text-gray-700 dark:text-black">How long to keep your data</p>
                     </div>
                   </div>
                   <select
                     value={365} // Default to 1 year since this field doesn't exist in our schema
                     onChange={() => {}} // Disabled for now
-                    className="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#E9C46A] focus:border-transparent outline-none opacity-50"
+                    className="px-3 py-2 border border-gray-200 dark:border-dark-border dark:bg-dark-bg-secondary dark:text-dark-text-primary rounded-lg focus:ring-2 focus:ring-[#E9C46A] dark:focus:ring-dark-accent-primary focus:border-transparent outline-none opacity-50"
                     disabled={true}
                   >
                     <option value={90}>3 months</option>
@@ -388,40 +388,40 @@ const Settings: React.FC = () => {
           )}
 
           {/* Data Management */}
-          <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
-            <h2 className="font-display text-xl font-semibold text-gray-800 mb-6">Data Management</h2>
+          <div className="bg-white/80 dark:bg-dark-surface/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
+            <h2 className="font-display text-xl font-semibold text-gray-900 dark:text-black mb-6">Data Management</h2>
             
             <div className="space-y-4">
               {/* Export Data */}
-              <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+              <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-dark-bg-secondary rounded-lg">
                 <div className="flex items-center space-x-3">
-                  <Download className="w-5 h-5 text-gray-600" />
+                  <Download className="w-5 h-5 text-gray-600 dark:text-dark-text-secondary" />
                   <div>
-                    <p className="font-sans font-medium text-gray-800">Export Data</p>
-                    <p className="font-sans text-sm text-gray-600">Download all your mood journal data</p>
+                    <p className="font-sans font-medium text-gray-800 dark:text-dark-text-primary">Export Data</p>
+                    <p className="font-sans text-sm text-gray-600 dark:text-dark-text-secondary">Download all your mood journal data</p>
                   </div>
                 </div>
                 <button
                   onClick={exportData}
                   disabled={exporting}
-                  className="bg-[#E9C46A] hover:bg-[#E9C46A]/90 disabled:opacity-50 text-gray-800 font-semibold py-2 px-4 rounded-lg transition-colors"
+                  className="bg-[#E9C46A] hover:bg-[#E9C46A]/90 dark:bg-dark-accent-primary dark:hover:bg-dark-accent-primary/90 disabled:opacity-50 text-gray-800 dark:text-dark-text-primary font-semibold py-2 px-4 rounded-lg transition-colors"
                 >
                   {exporting ? 'Exporting...' : 'Export'}
                 </button>
               </div>
 
               {/* Delete All Data */}
-              <div className="flex items-center justify-between p-4 bg-red-50 rounded-lg">
+              <div className="flex items-center justify-between p-4 bg-red-50 dark:bg-red-900/20 rounded-lg">
                 <div className="flex items-center space-x-3">
-                  <Trash2 className="w-5 h-5 text-red-600" />
+                  <Trash2 className="w-5 h-5 text-red-600 dark:text-red-400" />
                   <div>
-                    <p className="font-sans font-medium text-red-800">Delete All Data</p>
-                    <p className="font-sans text-sm text-red-600">Permanently remove all your entries and data</p>
+                    <p className="font-sans font-medium text-red-800 dark:text-red-300">Delete All Data</p>
+                    <p className="font-sans text-sm text-red-600 dark:text-red-400">Permanently remove all your entries and data</p>
                   </div>
                 </div>
                 <button
                   onClick={() => setShowDeleteConfirm(true)}
-                  className="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors"
+                  className="bg-red-600 hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-800 text-white font-semibold py-2 px-4 rounded-lg transition-colors"
                 >
                   Delete
                 </button>
@@ -430,36 +430,36 @@ const Settings: React.FC = () => {
           </div>
 
           {/* Account Actions */}
-          <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
-            <h2 className="font-display text-xl font-semibold text-gray-800 mb-6">Account</h2>
+          <div className="bg-white/80 dark:bg-dark-surface/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
+            <h2 className="font-display text-xl font-semibold text-gray-900 dark:text-black mb-6">Account</h2>
             
             <div className="space-y-4">
               {/* Help */}
-              <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+              <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-dark-bg-secondary rounded-lg">
                 <div className="flex items-center space-x-3">
-                  <HelpCircle className="w-5 h-5 text-gray-600" />
+                  <HelpCircle className="w-5 h-5 text-gray-600 dark:text-dark-text-secondary" />
                   <div>
-                    <p className="font-sans font-medium text-gray-800">Help & Support</p>
-                    <p className="font-sans text-sm text-gray-600">Get help with using the app</p>
+                    <p className="font-sans font-medium text-gray-800 dark:text-dark-text-primary">Help & Support</p>
+                    <p className="font-sans text-sm text-gray-600 dark:text-dark-text-secondary">Get help with using the app</p>
                   </div>
                 </div>
-                <button className="text-[#E9C46A] hover:text-[#E9C46A]/80 font-semibold transition-colors">
+                <button className="text-[#E9C46A] hover:text-[#E9C46A]/80 dark:text-dark-accent-primary dark:hover:text-dark-accent-primary/80 font-semibold transition-colors">
                   Contact
                 </button>
               </div>
 
               {/* Sign Out */}
-              <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+              <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-dark-bg-secondary rounded-lg">
                 <div className="flex items-center space-x-3">
-                  <LogOut className="w-5 h-5 text-gray-600" />
+                  <LogOut className="w-5 h-5 text-gray-600 dark:text-dark-text-secondary" />
                   <div>
-                    <p className="font-sans font-medium text-gray-800">Sign Out</p>
-                    <p className="font-sans text-sm text-gray-600">Sign out of your account</p>
+                    <p className="font-sans font-medium text-gray-800 dark:text-dark-text-primary">Sign Out</p>
+                    <p className="font-sans text-sm text-gray-600 dark:text-dark-text-secondary">Sign out of your account</p>
                   </div>
                 </div>
                 <button
                   onClick={handleSignOut}
-                  className="text-red-600 hover:text-red-700 font-semibold transition-colors"
+                  className="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 font-semibold transition-colors"
                 >
                   Sign Out
                 </button>
@@ -472,21 +472,21 @@ const Settings: React.FC = () => {
       {/* Delete Confirmation Modal */}
       {showDeleteConfirm && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl p-6 max-w-md w-full">
-            <h3 className="font-display text-lg font-semibold text-gray-800 mb-4">Delete All Data</h3>
-            <p className="font-sans text-gray-600 mb-6">
+          <div className="bg-white dark:bg-dark-surface rounded-xl p-6 max-w-md w-full border border-gray-200 dark:border-dark-border">
+            <h3 className="font-display text-lg font-semibold text-gray-800 dark:text-dark-text-primary mb-4">Delete All Data</h3>
+            <p className="font-sans text-gray-600 dark:text-dark-text-secondary mb-6">
               Are you sure you want to delete all your mood journal data? This action cannot be undone.
             </p>
             <div className="flex space-x-3">
               <button
                 onClick={() => setShowDeleteConfirm(false)}
-                className="font-sans flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-2 px-4 rounded-lg transition-colors"
+                className="font-sans flex-1 bg-gray-200 hover:bg-gray-300 dark:bg-dark-bg-secondary dark:hover:bg-dark-bg-primary text-gray-800 dark:text-dark-text-primary font-semibold py-2 px-4 rounded-lg transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={deleteAllData}
-                className="font-sans flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors"
+                className="font-sans flex-1 bg-red-600 hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-800 text-white font-semibold py-2 px-4 rounded-lg transition-colors"
               >
                 Delete All
               </button>

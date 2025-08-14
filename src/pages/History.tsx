@@ -144,7 +144,7 @@ const History: React.FC = () => {
           </div>
 
           {/* View Mode Toggle */}
-          <div className="flex bg-white/80 dark:bg-dark-bg-secondary/80 rounded-lg p-1 transition-colors duration-300">
+          <div className="flex bg-white/80 dark:bg-dark-bg-primary rounded-lg p-1 transition-colors duration-300">
             <button
               onClick={() => setViewMode('timeline')}
               className={`flex items-center space-x-2 px-4 py-2 rounded-md transition-colors duration-300 ${
@@ -171,7 +171,7 @@ const History: React.FC = () => {
         </div>
 
         {/* Search and Filters */}
-        <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border mb-6 transition-colors duration-300">
+        <div className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border mb-6 transition-colors duration-300">
           <div className="flex flex-col sm:flex-row gap-4">
             {/* Search */}
             <div className="flex-1 relative">
@@ -293,7 +293,7 @@ const History: React.FC = () => {
                 return (
                   <div
                     key={entry.id}
-                    className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border hover:shadow-xl dark:hover:shadow-dark-border transition-shadow duration-300 cursor-pointer"
+                    className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border hover:shadow-xl dark:hover:shadow-dark-border transition-shadow duration-300 cursor-pointer"
                     onClick={() => {
                       setSelectedEntry(entry)
                       setIsModalOpen(true)
@@ -357,7 +357,7 @@ const History: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Calendar */}
             <div className="lg:col-span-2">
-              <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
+              <div className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
                 <Calendar
                   onChange={(value) => {
                     if (value instanceof Date) {
@@ -379,7 +379,7 @@ const History: React.FC = () => {
 
             {/* Selected Date Entries */}
             <div className="lg:col-span-1">
-              <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
+              <div className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
                 <h3 className="font-semibold text-gray-800 dark:text-dark-text-primary mb-4 transition-colors duration-300">
                   {selectedDate ? format(selectedDate, 'MMMM d, yyyy') : 'Select a date'}
                 </h3>
