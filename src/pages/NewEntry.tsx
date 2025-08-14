@@ -9,7 +9,7 @@ import { supabase } from '../lib/supabase'
 
 const NewEntry: React.FC = () => {
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const { createEntry, loading } = useMoodEntries()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isRecording, setIsRecording] = useState(false)
@@ -184,6 +184,17 @@ const NewEntry: React.FC = () => {
     }
   }
 
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-[#F1FAEE] to-[#A8DADC] dark:from-dark-bg-primary dark:via-dark-bg-secondary dark:to-dark-bg-tertiary flex items-center justify-center p-4 transition-colors duration-300">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#E9C46A] dark:border-dark-accent-primary mx-auto mb-4"></div>
+          <p className="text-lg text-gray-600 dark:text-dark-text-secondary transition-colors duration-300">Loading...</p>
+        </div>
+      </div>
+    )
+  }
+
   if (!user) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#F1FAEE] to-[#A8DADC] flex items-center justify-center p-4">
@@ -201,91 +212,95 @@ const NewEntry: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#F1FAEE] to-[#A8DADC] p-4">
-      <div className="max-w-2xl mx-auto">
+    <div className="min-h-screen bg-gradient-to-br from-[#F1FAEE] via-[#A8DADC] to-[#E9C46A] dark:from-dark-bg-primary dark:via-dark-bg-secondary dark:to-dark-bg-tertiary p-4 transition-colors duration-300">
+      <div className="max-w-md mx-auto">
         {/* Header */}
-        <div className="flex items-center mb-6">
+        <div className="flex items-center justify-between mb-8">
           <button
-            onClick={() => navigate('/')}
-            className="p-2 hover:bg-white/20 rounded-lg transition-colors mr-3"
+            onClick={() => navigate(-1)}
+            className="p-2 hover:bg-white/20 dark:hover:bg-dark-bg-secondary/20 rounded-lg transition-colors"
           >
-            <ArrowLeft className="w-6 h-6 text-gray-700" />
+            <ArrowLeft className="w-6 h-6 text-gray-700 dark:text-dark-text-primary transition-colors duration-300" />
           </button>
-          <h1 className="font-display text-2xl font-bold text-gray-800">New Entry</h1>
+          <h1 className="text-2xl font-bold text-gray-800 dark:text-dark-text-primary transition-colors duration-300">New Entry</h1>
+          <div className="w-10" /> {/* Spacer */}
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Main Form */}
+        <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border space-y-6 transition-colors duration-300">
           {/* Emotion Selection */}
-          <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
-            <h2 className="font-display text-lg font-semibold text-gray-800 mb-4">How are you feeling?</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-dark-text-primary mb-3 transition-colors duration-300">
+              How are you feeling?
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 max-w-6xl mx-auto">
               {EMOTION_LIST.map((emotion) => {
                 const config = getEmotionConfig(emotion)
                 const isSelected = formData.emotion === emotion
                 return (
-                  <button
-                    key={emotion}
-                    type="button"
-                    onClick={() => handleEmotionSelect(emotion)}
-                    className={`p-4 rounded-xl transition-all transform hover:scale-105 ${
-                      isSelected
-                        ? 'ring-2 ring-[#E9C46A] shadow-lg'
-                        : 'hover:shadow-md'
-                    }`}
-                    style={{
-                      backgroundColor: isSelected ? config.color : `${config.color}20`
-                    }}
-                  >
-                    <div className="text-2xl mb-2">{config.icon}</div>
-                    <div className={`text-sm font-medium ${
-                      isSelected ? 'text-white' : 'text-gray-700'
-                    }`}>
+                  <div key={emotion} className="relative group">
+                    <button
+                      type="button"
+                      title={config.label}
+                      onClick={() => handleEmotionSelect(emotion)}
+                      className={`w-full p-3 sm:p-4 rounded-xl border-2 transition-all transform hover:scale-105 min-h-[80px] flex flex-col items-center justify-center ${
+                        formData.emotion === emotion
+                          ? 'border-[#E9C46A] dark:border-dark-accent-primary bg-[#E9C46A]/10 dark:bg-dark-accent-primary/10 shadow-lg'
+                          : 'border-gray-200 dark:border-dark-border bg-white/50 dark:bg-dark-bg-tertiary/50 hover:border-gray-300 dark:hover:border-dark-border-focus'
+                      }`}
+                    >
+                      <span className="text-2xl sm:text-3xl block">{config.icon}</span>
+                    </button>
+                    {/* Custom Tooltip */}
+                    <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-sm font-medium rounded-lg shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
                       {config.label}
+                      <div className="absolute top-full left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900 dark:border-t-gray-100"></div>
                     </div>
-                  </button>
+                  </div>
                 )
               })}
             </div>
           </div>
 
           {/* Intensity Slider */}
-          <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
-            <h2 className="font-sans text-lg font-semibold text-gray-800 mb-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-dark-text-primary mb-3 transition-colors duration-300">
               Intensity: {formData.mood_intensity}/10
-            </h2>
-            <div className="relative">
-              <input
-                type="range"
-                min="1"
-                max="10"
-                value={formData.mood_intensity}
-                onChange={(e) => handleIntensityChange(parseInt(e.target.value))}
-                className="w-full slider"
+            </label>
+            <input
+              type="range"
+              min="1"
+              max="10"
+              value={formData.mood_intensity}
+              onChange={(e) => setFormData({ ...formData, mood_intensity: parseInt(e.target.value) })}
+              className="w-full h-2 bg-gray-200 dark:bg-dark-bg-tertiary rounded-lg appearance-none cursor-pointer slider transition-colors duration-300"
                 style={{
                   background: `linear-gradient(to right, ${getEmotionConfig(formData.emotion).color} 0%, ${getEmotionConfig(formData.emotion).color} ${(formData.mood_intensity - 1) * 11.11}%, #e5e7eb ${(formData.mood_intensity - 1) * 11.11}%, #e5e7eb 100%)`
                 }}
               />
-            </div>
-            <div className="flex justify-between text-sm text-gray-600 mt-2">
+            <div className="flex justify-between text-sm text-gray-600 dark:text-dark-text-tertiary mt-2 transition-colors duration-300">
               <span>Low</span>
               <span>High</span>
             </div>
           </div>
 
-          {/* Text Content */}
-          <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
-            <h2 className="font-sans text-lg font-semibold text-gray-800 mb-4">What's on your mind?</h2>
+          {/* Notes */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-dark-text-primary mb-3 transition-colors duration-300">
+              Notes (optional)
+            </label>
             <textarea
               value={formData.text_content}
-              onChange={(e) => handleTextChange(e.target.value)}
-              placeholder="Share your thoughts, experiences, or anything you'd like to remember about this moment..."
-              className="font-sans w-full h-32 p-4 border border-gray-200 rounded-lg resize-none focus:ring-2 focus:ring-[#E9C46A] focus:border-transparent outline-none"
+              onChange={(e) => setFormData({ ...formData, text_content: e.target.value })}
+              placeholder="What's on your mind?"
+              rows={4}
+              className="w-full px-4 py-3 border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-bg-tertiary text-gray-900 dark:text-dark-text-primary placeholder-gray-500 dark:placeholder-dark-text-tertiary rounded-lg focus:ring-2 focus:ring-[#E9C46A] dark:focus:ring-dark-accent-primary focus:border-transparent outline-none resize-none transition-colors duration-300"
             />
           </div>
 
           {/* Media Attachments */}
-          <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
-            <h2 className="font-sans text-lg font-semibold text-gray-800 mb-4">Add Media</h2>
+          <div className="bg-white/80 dark:bg-dark-bg-secondary/80 backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border transition-colors duration-300">
+            <h2 className="font-sans text-lg font-semibold text-gray-800 dark:text-dark-text-primary mb-4 transition-colors duration-300">Add Media</h2>
             
             <div className="space-y-4">
               {/* Photo Upload */}
@@ -317,7 +332,7 @@ const NewEntry: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="font-sans w-full p-4 border-2 border-dashed border-gray-300 rounded-lg hover:border-[#E9C46A] transition-colors flex items-center justify-center space-x-2 text-gray-600 hover:text-gray-800"
+                    className="font-sans w-full p-4 border-2 border-dashed border-gray-300 dark:border-dark-border rounded-lg hover:border-[#E9C46A] dark:hover:border-dark-accent-primary transition-colors duration-300 flex items-center justify-center space-x-2 text-gray-600 dark:text-dark-text-secondary hover:text-gray-800 dark:hover:text-dark-text-primary"
                   >
                     <Camera className="w-5 h-5" />
                     <span>Add Photo</span>
@@ -328,9 +343,9 @@ const NewEntry: React.FC = () => {
               {/* Voice Recording */}
               <div>
                 {recordedAudio ? (
-                  <div className="flex items-center space-x-3 p-4 bg-green-50 rounded-lg">
+                  <div className="flex items-center space-x-3 p-4 bg-green-50 dark:bg-green-900/20 rounded-lg transition-colors duration-300">
                     <div className="flex-1">
-                      <p className="text-sm font-medium text-green-800">Voice note recorded</p>
+                      <p className="text-sm font-medium text-green-800 dark:text-green-400 transition-colors duration-300">Voice note recorded</p>
                       <audio controls className="mt-2 w-full">
                         <source src={URL.createObjectURL(recordedAudio)} type="audio/webm" />
                       </audio>
@@ -338,7 +353,7 @@ const NewEntry: React.FC = () => {
                     <button
                       type="button"
                       onClick={removeAudio}
-                      className="p-1 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors"
+                      className="p-1 bg-red-500 dark:bg-red-600 text-white rounded-full hover:bg-red-600 dark:hover:bg-red-700 transition-colors duration-300"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -347,10 +362,10 @@ const NewEntry: React.FC = () => {
                   <button
                     type="button"
                     onClick={isRecording ? stopRecording : startRecording}
-                    className={`font-sans w-full p-4 rounded-lg transition-colors flex items-center justify-center space-x-2 ${
+                    className={`font-sans w-full p-4 rounded-lg transition-colors duration-300 flex items-center justify-center space-x-2 ${
                       isRecording
-                        ? 'bg-red-100 text-red-700 hover:bg-red-200'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        ? 'bg-red-100 dark:bg-red-900/20 text-red-700 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-900/30'
+                        : 'bg-gray-100 dark:bg-dark-bg-tertiary text-gray-600 dark:text-dark-text-secondary hover:bg-gray-200 dark:hover:bg-dark-bg-secondary'
                     }`}
                   >
                     {isRecording ? (
@@ -381,11 +396,12 @@ const NewEntry: React.FC = () => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-[#E9C46A] hover:bg-[#E9C46A]/90 disabled:bg-gray-300 disabled:cursor-not-allowed text-gray-800 font-semibold py-4 px-6 rounded-xl transition-colors"
+            onClick={handleSubmit}
+            className="w-full bg-[#E9C46A] dark:bg-dark-accent-primary hover:bg-[#E9C46A]/90 dark:hover:bg-dark-accent-primary/90 disabled:bg-gray-300 dark:disabled:bg-dark-bg-tertiary disabled:cursor-not-allowed text-gray-800 dark:text-dark-text-primary font-semibold py-4 px-6 rounded-xl transition-colors duration-300"
           >
             {loading ? 'Saving...' : 'Save Entry'}
           </button>
-        </form>
+        </div>
       </div>
     </div>
   )

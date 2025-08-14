@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, User, Download, Trash2, Moon, Sun, Bell, Shield, HelpCircle, LogOut } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useMoodEntries } from '../hooks/useMoodEntries'
+import { useTheme } from '../hooks/useTheme'
 import { supabase } from '../lib/supabase'
 import { UserPreferences } from '../types'
 
@@ -10,6 +11,7 @@ const Settings: React.FC = () => {
   const navigate = useNavigate()
   const { user, signOut } = useAuth()
   const { entries } = useMoodEntries()
+  const { theme, toggleTheme, isDark } = useTheme()
   const [preferences, setPreferences] = useState<UserPreferences | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -277,28 +279,35 @@ const Settings: React.FC = () => {
               <h2 className="font-display text-xl font-semibold text-gray-800 mb-6">Preferences</h2>
               
               <div className="space-y-6">
-                {/* Theme */}
+                {/* Theme Toggle */}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
-                    {preferences.theme === 'dark' ? (
-                      <Moon className="w-5 h-5 text-gray-600" />
+                    {isDark ? (
+                      <Moon className="w-5 h-5 text-dark-accent-primary dark:text-dark-accent-primary" />
                     ) : (
-                      <Sun className="w-5 h-5 text-gray-600" />
+                      <Sun className="w-5 h-5 text-primary-500" />
                     )}
                     <div>
-                      <p className="font-sans font-medium text-gray-800">Theme</p>
-                      <p className="font-sans text-sm text-gray-600">Choose your preferred theme</p>
+                      <p className="font-sans font-medium text-gray-800 dark:text-dark-text-primary">Dark Mode</p>
+                      <p className="font-sans text-sm text-gray-600 dark:text-dark-text-secondary">Toggle between light and dark themes</p>
                     </div>
                   </div>
-                  <select
-                    value={preferences.theme}
-                    onChange={(e) => updatePreferences({ theme: e.target.value as 'light' | 'dark' })}
-                    className="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#E9C46A] focus:border-transparent outline-none"
+                  <button
+                    onClick={() => {
+                      toggleTheme()
+                      updatePreferences({ theme: theme === 'light' ? 'dark' : 'light' })
+                    }}
+                    className={`relative inline-flex items-center h-6 rounded-full w-11 transition-colors duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 dark:focus:ring-dark-accent-primary ${
+                      isDark ? 'bg-dark-accent-primary' : 'bg-gray-200'
+                    }`}
                     disabled={saving}
                   >
-                    <option value="light">Light</option>
-                    <option value="dark">Dark</option>
-                  </select>
+                    <span
+                      className={`inline-block w-4 h-4 transform bg-white rounded-full transition-transform duration-300 ${
+                        isDark ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
                 </div>
 
                 {/* Notifications */}

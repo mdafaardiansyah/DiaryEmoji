@@ -5,13 +5,13 @@ import { useAuth } from '../contexts/AuthContext'
 import { format, subDays, startOfDay, endOfDay } from 'date-fns'
 
 export const useMoodEntries = () => {
-  const { user } = useAuth()
+  const { user, session, loading: authLoading } = useAuth()
   const [entries, setEntries] = useState<MoodEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const fetchEntries = async (limit?: number) => {
-    if (!user) return
+    if (!user || !session || authLoading) return
 
     try {
       setLoading(true)
@@ -44,7 +44,7 @@ export const useMoodEntries = () => {
     text_content?: string
     mood_intensity: number
   }) => {
-    if (!user) throw new Error('User not authenticated')
+    if (!user || !session || authLoading) throw new Error('User not authenticated')
 
     try {
       const { data, error } = await supabase
@@ -67,7 +67,7 @@ export const useMoodEntries = () => {
   }
 
   const updateEntry = async (id: string, updates: Partial<MoodEntry>) => {
-    if (!user) throw new Error('User not authenticated')
+    if (!user || !session || authLoading) throw new Error('User not authenticated')
 
     try {
       const { data, error } = await supabase
@@ -92,7 +92,7 @@ export const useMoodEntries = () => {
   }
 
   const deleteEntry = async (id: string) => {
-    if (!user) throw new Error('User not authenticated')
+    if (!user || !session || authLoading) throw new Error('User not authenticated')
 
     try {
       const { error } = await supabase
@@ -111,7 +111,7 @@ export const useMoodEntries = () => {
   }
 
   const getMoodStreak = async (): Promise<MoodStreak> => {
-    if (!user) {
+    if (!user || !session || authLoading) {
       return { current_streak: 0, longest_streak: 0, last_entry_date: '' }
     }
 
@@ -191,13 +191,13 @@ export const useMoodEntries = () => {
   }
 
   useEffect(() => {
-    if (user) {
+    if (user && session && !authLoading) {
       fetchEntries()
-    } else {
+    } else if (!authLoading && !user) {
       setEntries([])
       setLoading(false)
     }
-  }, [user])
+  }, [user, session, authLoading])
 
   return {
     entries,

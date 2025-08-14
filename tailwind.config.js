@@ -14,6 +14,39 @@ export default {
       },
     },
     extend: {
+      colors: {
+        // Light mode colors (existing)
+        primary: {
+          50: '#F1FAEE',
+          100: '#A8DADC', 
+          500: '#E9C46A',
+          600: '#D4B85A',
+          700: '#BFA64B'
+        },
+        // Dark mode colors - calming and wellness-focused
+        dark: {
+          bg: {
+            primary: '#0F1419',    // Deep charcoal for main background
+            secondary: '#1A1F2E',  // Slightly lighter for cards
+            tertiary: '#252B3A'    // For elevated elements
+          },
+          text: {
+            primary: '#E8F4F8',    // Soft white with blue tint
+            secondary: '#B8C5D1',  // Muted blue-gray for secondary text
+            tertiary: '#8A9BA8'    // Subtle gray for hints/placeholders
+          },
+          accent: {
+            primary: '#7FB3D3',    // Calming blue (darker version of #A8DADC)
+            secondary: '#C5A572',  // Warm gold (darker version of #E9C46A)
+            tertiary: '#9BB5A8'    // Sage green (darker version of #F1FAEE)
+          },
+          border: {
+            primary: '#2D3748',    // Subtle borders
+            secondary: '#4A5568',  // More prominent borders
+            focus: '#7FB3D3'       // Focus states
+          }
+        }
+      },
       fontFamily: {
         'sans': ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', '"Helvetica Neue"', 'Arial', '"Noto Sans"', 'sans-serif'],
         'serif': ['Crimson Pro', 'ui-serif', 'Georgia', 'Cambria', '"Times New Roman"', 'Times', 'serif'],
