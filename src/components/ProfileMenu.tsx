@@ -7,8 +7,7 @@ import {
   HelpCircle, 
   ChevronDown,
   Edit3,
-  Shield,
-  Bell
+  Shield
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
@@ -130,16 +129,7 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({ className = '' }) => {
         setIsOpen(false)
       }
     },
-    {
-      id: 'notifications',
-      label: 'Notifications',
-      icon: Bell,
-      action: () => {
-        // TODO: Navigate to notifications settings
-        console.log('Notifications clicked')
-        setIsOpen(false)
-      }
-    },
+
     {
       id: 'privacy',
       label: 'Privacy & Security',

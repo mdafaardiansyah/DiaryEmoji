@@ -8,6 +8,7 @@ import { getEmotionConfig } from '../constants/emotions'
 import { format } from 'date-fns'
 import MoodEntryModal from '../components/MoodEntryModal'
 import ProfileMenu from '../components/ProfileMenu'
+import { NotificationMenu } from '../components/NotificationMenu'
 
 const Home: React.FC = () => {
   const { user, loading: authLoading } = useAuth()
@@ -73,8 +74,9 @@ const Home: React.FC = () => {
       <div className="max-w-4xl mx-auto">
         {/* Header */}
         <div className="relative mb-8">
-          {/* Profile Menu */}
-          <div className="absolute top-0 right-0">
+          {/* Navigation Menu */}
+          <div className="absolute top-0 right-0 flex items-center space-x-3">
+            <NotificationMenu />
             <ProfileMenu />
           </div>
           
