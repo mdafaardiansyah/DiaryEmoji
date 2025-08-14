@@ -1,0 +1,7 @@
+export const supabaseConfig = {
+  url: 'https://njhdebycklqtfmgvrkye.supabase.co',
+  anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5qaGRlYnlja2xxdGZtZ3Zya3llIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTUxNTQyMTMsImV4cCI6MjA3MDczMDIxM30.yAHnYrkfRD5M0Steocld9_6qWAsbDyl_HMm5artw-Pk'
+};
+
+// Service role key for backend use only
+export const supabaseServiceKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5qaGRlYnlja2xxdGZtZ3Zya3llIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1NTE1NDIxMywiZXhwIjoyMDcwNzMwMjEzfQ.H7rPGInH80fATeLunnFAAh8XIXFHLYI20SAiRLDVpJk';
