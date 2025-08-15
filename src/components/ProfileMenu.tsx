@@ -13,6 +13,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
 import EditProfileModal from './EditProfileModal'
 import PrivacySecurityModal from './PrivacySecurityModal'
+import HelpSupportModal from './HelpSupportModal'
 
 interface ProfileMenuProps {
   className?: string
@@ -30,6 +31,7 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({ className = '' }) => {
   const [isOpen, setIsOpen] = useState(false)
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false)
   const [isPrivacySecurityOpen, setIsPrivacySecurityOpen] = useState(false)
+  const [isHelpSupportOpen, setIsHelpSupportOpen] = useState(false)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
   const [isLoadingAvatar, setIsLoadingAvatar] = useState(false)
   const { user, signOut } = useAuth()
@@ -146,8 +148,7 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({ className = '' }) => {
       label: 'Help & Support',
       icon: HelpCircle,
       action: () => {
-        // TODO: Navigate to help page or open support modal
-        console.log('Help & Support clicked')
+        setIsHelpSupportOpen(true)
         setIsOpen(false)
       }
     },
@@ -287,6 +288,12 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({ className = '' }) => {
       <PrivacySecurityModal 
         isOpen={isPrivacySecurityOpen}
         onClose={() => setIsPrivacySecurityOpen(false)}
+      />
+      
+      {/* Help & Support Modal */}
+      <HelpSupportModal 
+        isOpen={isHelpSupportOpen}
+        onClose={() => setIsHelpSupportOpen(false)}
       />
     </div>
   )
