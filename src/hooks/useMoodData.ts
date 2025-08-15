@@ -4,7 +4,8 @@
 
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import { useAuth } from '../contexts/AuthContext'
-import { handleError, useLoadingState, moodDataTransforms, chartDataTransforms } from '../utils'
+import { handleError, useLoadingState, chartDataTransforms } from '../utils'
+import { moodDataTransforms } from '../lib/utils'
 import { AppError, ErrorType } from '../utils/errorHandling'
 import { MoodEntry, EmotionType } from '../types'
 import { MoodEntryService, CreateMoodEntryData, UpdateMoodEntryData } from '../services'
@@ -133,11 +134,106 @@ export const useMoodData = () => {
       
       return true
     })
-  }, [moodEntries, filters])
+  }, [
+    moodEntries,
+    filters.startDate,
+    filters.endDate,
+    filters.emotions,
+    filters.intensityRange,
+    filters.tags,
+    filters.hasNotes,
+    filters.hasMedia
+  ])
 
   // Mood statistics
   const moodStats = useMemo((): MoodStats => {
-    if (filteredEntries.length === 0) {
+    try {
+      if (filteredEntries.length === 0) {
+        return {
+          totalEntries: 0,
+          currentStreak: 0,
+          longestStreak: 0,
+          averageIntensity: 0,
+          mostCommonEmotion: null,
+          entriesThisWeek: 0,
+          entriesThisMonth: 0
+        }
+      }
+
+      const now = new Date()
+      const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+      const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+
+      const entriesThisWeek = filteredEntries.filter(
+        entry => {
+          try {
+            return new Date(entry.created_at) >= weekAgo
+          } catch {
+            return false
+          }
+        }
+      ).length
+
+      const entriesThisMonth = filteredEntries.filter(
+        entry => {
+          try {
+            return new Date(entry.created_at) >= monthAgo
+          } catch {
+            return false
+          }
+        }
+      ).length
+
+      const validEntries = filteredEntries.filter(entry => 
+        typeof entry.intensity === 'number' && !isNaN(entry.intensity)
+      )
+      
+      const averageIntensity = validEntries.length > 0 
+        ? validEntries.reduce((sum, entry) => sum + entry.intensity, 0) / validEntries.length
+        : 0
+
+      // Calculate emotion distribution with error handling
+      let emotionCounts: { emotion: EmotionType; count: number }[] = []
+      let mostCommonEmotion: EmotionType | null = null
+      try {
+        emotionCounts = moodDataTransforms.calculateEmotionDistribution(filteredEntries)
+        mostCommonEmotion = emotionCounts.length > 0 ? emotionCounts[0].emotion : null
+      } catch (error) {
+        handleError(error, {
+          customMessage: 'Failed to calculate emotion distribution',
+          logError: true
+        })
+      }
+
+      // Calculate streaks with error handling
+      let currentStreak = 0
+      let longestStreak = 0
+      try {
+        const streaks = moodDataTransforms.calculateMoodStreaks(filteredEntries)
+        currentStreak = streaks.current || 0
+        longestStreak = streaks.longest || 0
+      } catch (error) {
+        handleError(error, {
+          customMessage: 'Failed to calculate mood streaks',
+          logError: true
+        })
+      }
+
+      return {
+        totalEntries: filteredEntries.length,
+        currentStreak,
+        longestStreak,
+        averageIntensity: Math.round(averageIntensity * 10) / 10,
+        mostCommonEmotion,
+        entriesThisWeek,
+        entriesThisMonth
+      }
+    } catch (error) {
+      handleError(error, {
+        customMessage: 'Failed to calculate mood statistics',
+        logError: true
+      })
+      // Return safe default values
       return {
         totalEntries: 0,
         currentStreak: 0,
@@ -148,46 +244,92 @@ export const useMoodData = () => {
         entriesThisMonth: 0
       }
     }
-
-    const now = new Date()
-    const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-    const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-
-    const entriesThisWeek = filteredEntries.filter(
-      entry => new Date(entry.created_at) >= weekAgo
-    ).length
-
-    const entriesThisMonth = filteredEntries.filter(
-      entry => new Date(entry.created_at) >= monthAgo
-    ).length
-
-    const averageIntensity = filteredEntries.reduce(
-      (sum, entry) => sum + entry.intensity, 0
-    ) / filteredEntries.length
-
-    // Calculate emotion distribution
-    const emotionCounts = moodDataTransforms.calculateEmotionDistribution(filteredEntries)
-    const mostCommonEmotion = emotionCounts.length > 0 ? emotionCounts[0].emotion : null
-
-    // Calculate streaks
-    const streaks = moodDataTransforms.calculateMoodStreaks(filteredEntries)
-    const currentStreak = streaks.currentStreak
-    const longestStreak = streaks.longestStreak
-
-    return {
-      totalEntries: filteredEntries.length,
-      currentStreak,
-      longestStreak,
-      averageIntensity: Math.round(averageIntensity * 10) / 10,
-      mostCommonEmotion,
-      entriesThisWeek,
-      entriesThisMonth
-    }
   }, [filteredEntries])
 
   // Mood trends data
   const moodTrends = useMemo((): MoodTrends => {
-    if (filteredEntries.length === 0) {
+    try {
+      if (filteredEntries.length === 0) {
+        return {
+          weeklyData: [],
+          monthlyData: [],
+          emotionDistribution: [],
+          intensityTrends: []
+        }
+      }
+
+      let weeklyData: { date: string; intensity: number; count: number }[] = []
+       let monthlyData: { month: string; intensity: number; count: number }[] = []
+       let emotionDistribution: { emotion: EmotionType; count: number; percentage: number }[] = []
+       let intensityTrends: { date: string; intensity: number }[] = []
+
+       try {
+         const weeklyGroups = moodDataTransforms.groupEntriesByWeek(filteredEntries)
+         weeklyData = weeklyGroups.map(group => ({
+           date: group.date,
+           intensity: group.averageIntensity,
+           count: group.count
+         }))
+       } catch (error) {
+         handleError(error, {
+           customMessage: 'Failed to group entries by week',
+           logError: true
+         })
+       }
+
+       try {
+         const monthlyGroups = moodDataTransforms.groupEntriesByMonth(filteredEntries)
+         monthlyData = monthlyGroups.map(group => ({
+           month: group.date, // The date field contains the month key
+           intensity: group.averageIntensity,
+           count: group.count
+         }))
+       } catch (error) {
+         handleError(error, {
+           customMessage: 'Failed to group entries by month',
+           logError: true
+         })
+       }
+
+      try {
+        emotionDistribution = moodDataTransforms.calculateEmotionDistribution(filteredEntries)
+          .map(item => ({
+            ...item,
+            percentage: Math.round((item.count / filteredEntries.length) * 100)
+          }))
+      } catch (error) {
+        handleError(error, {
+          customMessage: 'Failed to calculate emotion distribution for trends',
+          logError: true
+        })
+      }
+
+      try {
+        const intensityTrendsData = moodDataTransforms.calculateIntensityTrends(filteredEntries)
+        // intensityTrendsData returns an object, not an array
+        intensityTrends = [{
+          date: new Date().toISOString().split('T')[0],
+          intensity: intensityTrendsData.weeklyAverage || 0
+        }]
+      } catch (error) {
+        handleError(error, {
+          customMessage: 'Failed to calculate intensity trends',
+          logError: true
+        })
+      }
+
+      return {
+        weeklyData,
+        monthlyData,
+        emotionDistribution,
+        intensityTrends
+      }
+    } catch (error) {
+      handleError(error, {
+        customMessage: 'Failed to calculate mood trends',
+        logError: true
+      })
+      // Return safe default values
       return {
         weeklyData: [],
         monthlyData: [],
@@ -195,48 +337,80 @@ export const useMoodData = () => {
         intensityTrends: []
       }
     }
-
-    // Group entries by date for weekly/monthly analysis
-    const groupedByDate = moodDataTransforms.groupByDate(filteredEntries)
-    const weeklyData = Object.entries(groupedByDate).map(([date, entries]) => ({
-      date,
-      intensity: entries.reduce((sum, entry) => sum + entry.intensity, 0) / entries.length,
-      count: entries.length
-    }))
-
-    const monthlyData = Object.entries(groupedByDate).map(([date, entries]) => ({
-      month: date,
-      intensity: entries.reduce((sum, entry) => sum + entry.intensity, 0) / entries.length,
-      count: entries.length
-    }))
-
-    const emotionDistribution = moodDataTransforms.calculateEmotionDistribution(filteredEntries)
-      .map(item => ({
-        ...item,
-        percentage: Math.round((item.count / filteredEntries.length) * 100)
-      }))
-
-    const intensityTrendsData = moodDataTransforms.calculateIntensityTrends(filteredEntries)
-    const intensityTrends = intensityTrendsData.map(trend => ({
-      date: trend.date,
-      intensity: trend.averageIntensity
-    }))
-
-    return {
-      weeklyData,
-      monthlyData,
-      emotionDistribution,
-      intensityTrends
-    }
   }, [filteredEntries])
 
   // Chart data for visualization
   const chartData = useMemo(() => {
-    return {
-      lineChart: chartDataTransforms.toLineChartData(filteredEntries),
-      pieChart: chartDataTransforms.toPieChartData(filteredEntries),
-      barChart: chartDataTransforms.toBarChartData(filteredEntries),
-      heatmap: chartDataTransforms.toBarChartData(filteredEntries) // Using toBarChartData as heatmap equivalent
+    try {
+      if (filteredEntries.length === 0) {
+        return {
+          lineChart: [],
+          pieChart: [],
+          barChart: [],
+          heatmap: []
+        }
+      }
+
+      let lineChartData: any = []
+       let pieChartData: any = []
+       let barChartData: any = []
+       let heatmapData: any = []
+
+       try {
+         lineChartData = chartDataTransforms.toLineChartData(filteredEntries)
+       } catch (error) {
+         handleError(error, {
+           customMessage: 'Failed to generate line chart data',
+           logError: true
+         })
+       }
+
+       try {
+         pieChartData = chartDataTransforms.toPieChartData(filteredEntries)
+       } catch (error) {
+         handleError(error, {
+           customMessage: 'Failed to generate pie chart data',
+           logError: true
+         })
+       }
+
+       try {
+         barChartData = chartDataTransforms.toBarChartData(filteredEntries)
+       } catch (error) {
+         handleError(error, {
+           customMessage: 'Failed to generate bar chart data',
+           logError: true
+         })
+       }
+
+       try {
+         // Note: heatmap functionality may need to be implemented in chartDataTransforms
+         heatmapData = [] // Placeholder until heatmap transform is available
+       } catch (error) {
+         handleError(error, {
+           customMessage: 'Failed to generate heatmap data',
+           logError: true
+         })
+       }
+
+      return {
+        lineChart: lineChartData,
+        pieChart: pieChartData,
+        barChart: barChartData,
+        heatmap: heatmapData
+      }
+    } catch (error) {
+      handleError(error, {
+        customMessage: 'Failed to generate chart data',
+        logError: true
+      })
+      // Return safe default values
+      return {
+        lineChart: [],
+        pieChart: [],
+        barChart: [],
+        heatmap: []
+      }
     }
   }, [filteredEntries])
 
@@ -275,13 +449,22 @@ export const useMoodData = () => {
         }
       )
 
+      // Add null checks for API response
+      if (!result) {
+        console.warn('getMoodEntries returned null/undefined result')
+        return
+      }
+
+      const entries = result.entries || []
+      const totalCount = result.totalCount || 0
+
       if (options.append) {
-        setMoodEntries(prev => [...prev, ...result.entries])
+        setMoodEntries(prev => [...prev, ...entries])
       } else {
-        setMoodEntries(result.entries)
+        setMoodEntries(entries)
       }
       
-      setTotalCount(result.totalCount)
+      setTotalCount(totalCount)
     } catch (error) {
       handleError(error, {
         customMessage: 'Failed to load mood entries',
@@ -462,14 +645,16 @@ export const useMoodData = () => {
    * @returns Array of mood entries for the specified date
    */
   const getEntriesForDate = useCallback((date: Date): MoodEntry[] => {
+    // Use UTC methods to avoid timezone issues
     const startOfDay = new Date(date)
-    startOfDay.setHours(0, 0, 0, 0)
+    startOfDay.setUTCHours(0, 0, 0, 0)
     
     const endOfDay = new Date(date)
-    endOfDay.setHours(23, 59, 59, 999)
+    endOfDay.setUTCHours(23, 59, 59, 999)
 
     return filteredEntries.filter(entry => {
       const entryDate = new Date(entry.created_at)
+      // Compare using UTC time to ensure consistent date matching
       return entryDate >= startOfDay && entryDate <= endOfDay
     })
   }, [filteredEntries])
