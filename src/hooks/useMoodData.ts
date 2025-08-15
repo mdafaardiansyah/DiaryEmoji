@@ -4,10 +4,10 @@
 
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import { useAuth } from '../contexts/AuthContext'
-import { handleError, useLoadingState, moodDataTransforms, chartDataTransforms } from '../lib/utils'
-import { handleAsyncError, AppError, ErrorType } from '../utils/errorHandling'
-import { MoodEntry, EmotionType, MoodIntensity } from '../types'
-import { MoodEntryService } from '../services'
+import { handleError, useLoadingState, moodDataTransforms, chartDataTransforms } from '../utils'
+import { AppError, ErrorType } from '../utils/errorHandling'
+import { MoodEntry, EmotionType } from '../types'
+import { MoodEntryService, CreateMoodEntryData, UpdateMoodEntryData } from '../services'
 
 interface MoodStats {
   totalEntries: number
@@ -32,10 +32,7 @@ export type {
   UpdateMoodEntryData,
   MoodEntryFilters,
   PaginationOptions
-} from '../services/MoodEntryService'
-
-// Import types for local use
-import type { CreateMoodEntryData, UpdateMoodEntryData } from '../services/MoodEntryService'
+} from '../services'
 
 // Local interface for backward compatibility
 interface MoodFilters {
@@ -80,11 +77,11 @@ export const useMoodData = () => {
   const [selectedEntry, setSelectedEntry] = useState<MoodEntry | null>(null)
   const [filters, setFilters] = useState<MoodFilters>({})
   
-  const { loading: loadingEntries, setLoading: setLoadingEntries } = useLoadingState()
-  const { loading: creatingEntry, setLoading: setCreatingEntry } = useLoadingState()
-  const { loading: updatingEntry, setLoading: setUpdatingEntry } = useLoadingState()
-  const { loading: deletingEntry, setLoading: setDeletingEntry } = useLoadingState()
-  const { loading: loadingStats, setLoading: setLoadingStats } = useLoadingState()
+  const { isLoading: loadingEntries, setIsLoading: setLoadingEntries } = useLoadingState()
+  const { isLoading: creatingEntry, setIsLoading: setCreatingEntry } = useLoadingState()
+  const { isLoading: updatingEntry, setIsLoading: setUpdatingEntry } = useLoadingState()
+  const { isLoading: deletingEntry, setIsLoading: setDeletingEntry } = useLoadingState()
+  const { isLoading: loadingStats, setIsLoading: setLoadingStats } = useLoadingState()
 
   // Filtered mood entries based on current filters
   const filteredEntries = useMemo(() => {
@@ -174,8 +171,8 @@ export const useMoodData = () => {
 
     // Calculate streaks
     const streaks = moodDataTransforms.calculateMoodStreaks(filteredEntries)
-    const currentStreak = streaks.current
-    const longestStreak = streaks.longest
+    const currentStreak = streaks.currentStreak
+    const longestStreak = streaks.longestStreak
 
     return {
       totalEntries: filteredEntries.length,
@@ -199,19 +196,19 @@ export const useMoodData = () => {
       }
     }
 
-    const weeklyData = moodDataTransforms.groupEntriesByWeek(filteredEntries)
-      .map(group => ({
-        date: group.date,
-        intensity: group.averageIntensity,
-        count: group.entries.length
-      }))
+    // Group entries by date for weekly/monthly analysis
+    const groupedByDate = moodDataTransforms.groupByDate(filteredEntries)
+    const weeklyData = Object.entries(groupedByDate).map(([date, entries]) => ({
+      date,
+      intensity: entries.reduce((sum, entry) => sum + entry.intensity, 0) / entries.length,
+      count: entries.length
+    }))
 
-    const monthlyData = moodDataTransforms.groupEntriesByMonth(filteredEntries)
-      .map(group => ({
-        month: group.date,
-        intensity: group.averageIntensity,
-        count: group.entries.length
-      }))
+    const monthlyData = Object.entries(groupedByDate).map(([date, entries]) => ({
+      month: date,
+      intensity: entries.reduce((sum, entry) => sum + entry.intensity, 0) / entries.length,
+      count: entries.length
+    }))
 
     const emotionDistribution = moodDataTransforms.calculateEmotionDistribution(filteredEntries)
       .map(item => ({
@@ -220,10 +217,10 @@ export const useMoodData = () => {
       }))
 
     const intensityTrendsData = moodDataTransforms.calculateIntensityTrends(filteredEntries)
-    const intensityTrends = [{
-      date: new Date().toISOString().split('T')[0], // Current date
-      intensity: intensityTrendsData.weeklyAverage
-    }]
+    const intensityTrends = intensityTrendsData.map(trend => ({
+      date: trend.date,
+      intensity: trend.averageIntensity
+    }))
 
     return {
       weeklyData,
@@ -236,10 +233,10 @@ export const useMoodData = () => {
   // Chart data for visualization
   const chartData = useMemo(() => {
     return {
-      lineChart: chartDataTransforms.createLineChartData(filteredEntries),
-      pieChart: chartDataTransforms.createPieChartData(filteredEntries),
-      barChart: chartDataTransforms.createBarChartData(filteredEntries),
-      heatmap: chartDataTransforms.createHeatmapData(filteredEntries)
+      lineChart: chartDataTransforms.toLineChartData(filteredEntries),
+      pieChart: chartDataTransforms.toPieChartData(filteredEntries),
+      barChart: chartDataTransforms.toBarChartData(filteredEntries),
+      heatmap: chartDataTransforms.toBarChartData(filteredEntries) // Using toBarChartData as heatmap equivalent
     }
   }, [filteredEntries])
 
