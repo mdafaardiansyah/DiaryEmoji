@@ -12,6 +12,7 @@ import {
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
 import EditProfileModal from './EditProfileModal'
+import PrivacySecurityModal from './PrivacySecurityModal'
 
 interface ProfileMenuProps {
   className?: string
@@ -28,6 +29,7 @@ interface MenuItem {
 const ProfileMenu: React.FC<ProfileMenuProps> = ({ className = '' }) => {
   const [isOpen, setIsOpen] = useState(false)
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false)
+  const [isPrivacySecurityOpen, setIsPrivacySecurityOpen] = useState(false)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
   const [isLoadingAvatar, setIsLoadingAvatar] = useState(false)
   const { user, signOut } = useAuth()
@@ -135,8 +137,7 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({ className = '' }) => {
       label: 'Privacy & Security',
       icon: Shield,
       action: () => {
-        // TODO: Navigate to privacy settings
-        console.log('Privacy & Security clicked')
+        setIsPrivacySecurityOpen(true)
         setIsOpen(false)
       }
     },
@@ -280,6 +281,12 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({ className = '' }) => {
         isOpen={isEditProfileOpen} 
         onClose={() => setIsEditProfileOpen(false)}
         onAvatarUpdate={handleAvatarUpdate}
+      />
+      
+      {/* Privacy & Security Modal */}
+      <PrivacySecurityModal 
+        isOpen={isPrivacySecurityOpen}
+        onClose={() => setIsPrivacySecurityOpen(false)}
       />
     </div>
   )

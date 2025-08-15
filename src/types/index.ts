@@ -53,6 +53,9 @@ export interface UserPreferences {
   timezone: string
   theme: 'light' | 'dark'
   updated_at: string
+  dataRetention?: string
+  dataProcessingConsent?: boolean
+  marketingCommunications?: boolean
 }
 
 // Form interfaces

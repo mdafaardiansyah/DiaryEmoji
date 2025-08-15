@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
 import { User, Session } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+import { supabase, withRetry, getConnectionStatus } from '../lib/supabase'
 
 interface AuthContextType {
   user: User | null
@@ -32,20 +32,46 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session)
-      setUser(session?.user ?? null)
-      setLoading(false)
-    })
+    // Get initial session with retry logic
+    const initializeAuth = async () => {
+      try {
+        const { data: { session }, error } = await withRetry(
+          () => supabase.auth.getSession(),
+          2, // Fewer retries for initial load
+          500 // Shorter delay
+        )
+        
+        if (error) {
+          console.error('Failed to get initial session:', error)
+        }
+        
+        setSession(session)
+        setUser(session?.user ?? null)
+      } catch (error) {
+        console.error('Auth initialization failed:', error)
+        // Set to null state if completely failed
+        setSession(null)
+        setUser(null)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    initializeAuth()
 
     // Listen for auth changes
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
+      console.log('Auth state changed:', event)
       setSession(session)
       setUser(session?.user ?? null)
       setLoading(false)
+      
+      // Handle network reconnection
+      if (event === 'TOKEN_REFRESHED') {
+        console.log('Token refreshed successfully')
+      }
     })
 
     return () => subscription.unsubscribe()
@@ -95,21 +121,54 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }
 
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
-    return { error }
+    try {
+      const { error } = await withRetry(
+        () => supabase.auth.signInWithPassword({ email, password }),
+        3,
+        1000
+      )
+      return { error }
+    } catch (error: any) {
+      console.error('Sign in failed after retries:', error)
+      return { error: error.message?.includes('No internet') 
+        ? { message: 'No internet connection. Please check your network and try again.' }
+        : error
+      }
+    }
   }
 
   const signOut = async () => {
-    const { error } = await supabase.auth.signOut()
-    return { error }
+    try {
+      const { error } = await withRetry(
+        () => supabase.auth.signOut(),
+        2, // Fewer retries for sign out
+        500
+      )
+      return { error }
+    } catch (error: any) {
+      console.error('Sign out failed after retries:', error)
+      // Clear local state even if sign out fails
+      setSession(null)
+      setUser(null)
+      return { error }
+    }
   }
 
   const resetPassword = async (email: string) => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email)
-    return { error }
+    try {
+      const { error } = await withRetry(
+        () => supabase.auth.resetPasswordForEmail(email),
+        3,
+        1000
+      )
+      return { error }
+    } catch (error: any) {
+      console.error('Password reset failed after retries:', error)
+      return { error: error.message?.includes('No internet') 
+        ? { message: 'No internet connection. Please check your network and try again.' }
+        : error
+      }
+    }
   }
 
   const value: AuthContextType = {

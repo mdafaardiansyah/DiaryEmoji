@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, withRetry, getConnectionStatus } from '../lib/supabase'
 import { MoodEntry, MoodStreak, EmotionType } from '../types'
 import { useAuth } from '../contexts/AuthContext'
 import { format, subDays, startOfDay, endOfDay } from 'date-fns'
@@ -15,25 +15,38 @@ export const useMoodEntries = () => {
 
     try {
       setLoading(true)
-      let query = supabase
-        .from('mood_entries')
-        .select(`
-          *,
-          media_attachments (*)
-        `)
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-
-      if (limit) {
-        query = query.limit(limit)
+      setError(null)
+      
+      const { isOnline } = getConnectionStatus()
+      if (!isOnline) {
+        throw new Error('No internet connection')
       }
 
-      const { data, error } = await query
+      const { data, error } = await withRetry(async () => {
+        let query = supabase
+          .from('mood_entries')
+          .select(`
+            *,
+            media_attachments (*)
+          `)
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+
+        if (limit) {
+          query = query.limit(limit)
+        }
+
+        return await query
+      }, 3, 1000)
 
       if (error) throw error
       setEntries(data || [])
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch entries')
+    } catch (err: any) {
+      console.error('Error fetching mood entries:', err)
+      const errorMessage = err.message?.includes('No internet') 
+        ? 'No internet connection. Please check your network.'
+        : 'Failed to fetch entries. Please try again.'
+      setError(errorMessage)
     } finally {
       setLoading(false)
     }
@@ -47,22 +60,28 @@ export const useMoodEntries = () => {
     if (!user || !session || authLoading) throw new Error('User not authenticated')
 
     try {
-      const { data, error } = await supabase
-        .from('mood_entries')
-        .insert({
-          user_id: user.id,
-          ...entryData,
-        })
-        .select()
-        .single()
+      const { data, error } = await withRetry(async () => {
+        return await supabase
+          .from('mood_entries')
+          .insert({
+            user_id: user.id,
+            ...entryData,
+          })
+          .select()
+          .single()
+      }, 3, 1000)
 
       if (error) throw error
       
       // Refresh entries
       await fetchEntries()
       return data
-    } catch (err) {
-      throw err instanceof Error ? err : new Error('Failed to create entry')
+    } catch (err: any) {
+      console.error('Error creating mood entry:', err)
+      const errorMessage = err.message?.includes('No internet') 
+        ? 'No internet connection. Entry not saved.'
+        : 'Failed to create entry'
+      throw new Error(errorMessage)
     }
   }
 
@@ -70,24 +89,30 @@ export const useMoodEntries = () => {
     if (!user || !session || authLoading) throw new Error('User not authenticated')
 
     try {
-      const { data, error } = await supabase
-        .from('mood_entries')
-        .update({
-          ...updates,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', id)
-        .eq('user_id', user.id)
-        .select()
-        .single()
+      const { data, error } = await withRetry(async () => {
+        return await supabase
+          .from('mood_entries')
+          .update({
+            ...updates,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', id)
+          .eq('user_id', user.id)
+          .select()
+          .single()
+      }, 3, 1000)
 
       if (error) throw error
       
       // Refresh entries
       await fetchEntries()
       return data
-    } catch (err) {
-      throw err instanceof Error ? err : new Error('Failed to update entry')
+    } catch (err: any) {
+      console.error('Error updating mood entry:', err)
+      const errorMessage = err.message?.includes('No internet') 
+        ? 'No internet connection. Changes not saved.'
+        : 'Failed to update entry'
+      throw new Error(errorMessage)
     }
   }
 
@@ -95,18 +120,24 @@ export const useMoodEntries = () => {
     if (!user || !session || authLoading) throw new Error('User not authenticated')
 
     try {
-      const { error } = await supabase
-        .from('mood_entries')
-        .delete()
-        .eq('id', id)
-        .eq('user_id', user.id)
+      const { error } = await withRetry(async () => {
+        return await supabase
+          .from('mood_entries')
+          .delete()
+          .eq('id', id)
+          .eq('user_id', user.id)
+      }, 3, 1000)
 
       if (error) throw error
       
       // Refresh entries
       await fetchEntries()
-    } catch (err) {
-      throw err instanceof Error ? err : new Error('Failed to delete entry')
+    } catch (err: any) {
+      console.error('Error deleting mood entry:', err)
+      const errorMessage = err.message?.includes('No internet') 
+        ? 'No internet connection. Entry not deleted.'
+        : 'Failed to delete entry'
+      throw new Error(errorMessage)
     }
   }
 
@@ -116,12 +147,14 @@ export const useMoodEntries = () => {
     }
 
     try {
-      // Get all entries ordered by date
-      const { data, error } = await supabase
-        .from('mood_entries')
-        .select('created_at')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
+      // Get all entries ordered by date with retry logic
+      const { data, error } = await withRetry(async () => {
+        return await supabase
+          .from('mood_entries')
+          .select('created_at')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+      }, 2, 500)
 
       if (error) throw error
 
@@ -185,9 +218,32 @@ export const useMoodEntries = () => {
     }
   }
 
-  const getRecentEntries = async (limit: number = 5) => {
-    await fetchEntries(limit)
-    return entries.slice(0, limit)
+  const getRecentEntries = async (days: number = 7): Promise<MoodEntry[]> => {
+    if (!user || !session || authLoading) return []
+
+    try {
+      const startDate = startOfDay(subDays(new Date(), days))
+      const endDate = endOfDay(new Date())
+
+      const { data, error } = await withRetry(async () => {
+        return await supabase
+          .from('mood_entries')
+          .select(`
+            *,
+            media_attachments (*)
+          `)
+          .eq('user_id', user.id)
+          .gte('created_at', startDate.toISOString())
+          .lte('created_at', endDate.toISOString())
+          .order('created_at', { ascending: false })
+      }, 2, 500)
+
+      if (error) throw error
+      return data || []
+    } catch (err: any) {
+      console.error('Error fetching recent entries:', err)
+      return []
+    }
   }
 
   useEffect(() => {
