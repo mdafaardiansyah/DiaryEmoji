@@ -1,13 +1,15 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Camera, Mic, MicOff, Upload, X } from 'lucide-react'
+
 import { useAuth } from '../contexts/AuthContext'
 import { useMoodEntries } from '../hooks/useMoodEntries'
 import { EmotionType, NewMoodEntryForm } from '../types'
 import { EMOTION_LIST, getEmotionConfig } from '../constants/emotions'
+import { FILE_LIMITS, NAVIGATION, BUTTONS, FORM_LABELS } from '../constants'
 import { supabase } from '../lib/supabase'
 
-const NewEntry: React.FC = () => {
+const NewEntry = React.memo(() => {
   const navigate = useNavigate()
   const { user, loading: authLoading } = useAuth()
   const { createEntry, loading } = useMoodEntries()
@@ -18,8 +20,8 @@ const NewEntry: React.FC = () => {
   
   const [formData, setFormData] = useState<NewMoodEntryForm>({
     emotion: 'happy',
-    mood_intensity: 5,
-    text_content: '',
+    intensity: 5,
+    notes: '',
     photo_url: '',
     voice_note_url: '',
     photos: []
@@ -29,19 +31,27 @@ const NewEntry: React.FC = () => {
   const [photoPreview, setPhotoPreview] = useState<string>('')
   const [errors, setErrors] = useState<string>('')
 
-  const handleEmotionSelect = (emotion: EmotionType) => {
+  // Memoized values for performance
+  const currentEmotionConfig = useMemo(() => getEmotionConfig(formData.emotion), [formData.emotion])
+  
+  const sliderStyle = useMemo(() => ({
+    background: `linear-gradient(to right, ${currentEmotionConfig.color} 0%, ${currentEmotionConfig.color} ${(formData.intensity - 1) * 11.11}%, #e5e7eb ${(formData.intensity - 1) * 11.11}%, #e5e7eb 100%)`
+    }), [currentEmotionConfig.color, formData.intensity])
+
+  // Memoized event handlers for performance
+  const handleEmotionSelect = useCallback((emotion: EmotionType) => {
     setFormData(prev => ({ ...prev, emotion }))
-  }
+  }, [])
 
-  const handleIntensityChange = (intensity: number) => {
-    setFormData(prev => ({ ...prev, mood_intensity: intensity }))
-  }
+  const handleIntensityChange = useCallback((intensity: number) => {
+    setFormData(prev => ({ ...prev, intensity: intensity }))
+  }, [])
 
-  const handleTextChange = (text: string) => {
-    setFormData(prev => ({ ...prev, text_content: text }))
-  }
+  const handleTextChange = useCallback((text: string) => {
+    setFormData(prev => ({ ...prev, notes: text }))
+  }, [])
 
-  const handlePhotoSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoSelect = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (file) {
       if (file.size > 5 * 1024 * 1024) { // 5MB limit
@@ -56,17 +66,17 @@ const NewEntry: React.FC = () => {
       reader.readAsDataURL(file)
       setErrors('')
     }
-  }
+  }, [])
 
-  const removePhoto = () => {
+  const removePhoto = useCallback(() => {
     setSelectedPhoto(null)
     setPhotoPreview('')
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
     }
-  }
+  }, [])
 
-  const startRecording = async () => {
+  const startRecording = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       const recorder = new MediaRecorder(stream)
@@ -88,21 +98,21 @@ const NewEntry: React.FC = () => {
     } catch (error) {
       setErrors('Unable to access microphone. Please check permissions.')
     }
-  }
+  }, [])
 
-  const stopRecording = () => {
+  const stopRecording = useCallback(() => {
     if (mediaRecorder && isRecording) {
       mediaRecorder.stop()
       setIsRecording(false)
       setMediaRecorder(null)
     }
-  }
+  }, [mediaRecorder, isRecording])
 
-  const removeAudio = () => {
+  const removeAudio = useCallback(() => {
     setRecordedAudio(null)
-  }
+  }, [])
 
-  const uploadFile = async (file: File, bucket: string): Promise<string> => {
+  const uploadFile = useCallback(async (file: File, bucket: string): Promise<string> => {
     const fileExt = file.name.split('.').pop()
     const fileName = `${user?.id}/${Date.now()}.${fileExt}`
     
@@ -119,7 +129,7 @@ const NewEntry: React.FC = () => {
       .getPublicUrl(fileName)
 
     return publicUrl
-  }
+  }, [user?.id])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -129,7 +139,7 @@ const NewEntry: React.FC = () => {
       return
     }
 
-    if (!formData.text_content.trim() && !selectedPhoto && !recordedAudio) {
+    if (!formData.notes.trim() && !selectedPhoto && !recordedAudio) {
       setErrors('Please add some content to your entry')
       return
     }
@@ -155,9 +165,9 @@ const NewEntry: React.FC = () => {
 
       // Create the mood entry
       const newEntry = await createEntry({
-        emotion: formData.emotion,
-        text_content: formData.text_content,
-        mood_intensity: formData.mood_intensity
+        emotion_type: formData.emotion,
+        emotion_intensity: formData.intensity,
+        notes: formData.notes
       })
 
       // Create media attachments if any
@@ -265,18 +275,16 @@ const NewEntry: React.FC = () => {
           {/* Intensity Slider */}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-dark-text-primary mb-3 transition-colors duration-300">
-              Intensity: {formData.mood_intensity}/10
+              Intensity: {formData.intensity}/10
             </label>
             <input
               type="range"
               min="1"
               max="10"
-              value={formData.mood_intensity}
-              onChange={(e) => setFormData({ ...formData, mood_intensity: parseInt(e.target.value) })}
+              value={formData.intensity}
+                    onChange={(e) => setFormData({ ...formData, intensity: parseInt(e.target.value) })}
               className="w-full h-2 bg-gray-200 dark:bg-dark-bg-tertiary rounded-lg appearance-none cursor-pointer slider transition-colors duration-300"
-                style={{
-                  background: `linear-gradient(to right, ${getEmotionConfig(formData.emotion).color} 0%, ${getEmotionConfig(formData.emotion).color} ${(formData.mood_intensity - 1) * 11.11}%, #e5e7eb ${(formData.mood_intensity - 1) * 11.11}%, #e5e7eb 100%)`
-                }}
+              style={sliderStyle}
               />
             <div className="flex justify-between text-sm text-gray-600 dark:text-dark-text-tertiary mt-2 transition-colors duration-300">
               <span>Low</span>
@@ -290,8 +298,8 @@ const NewEntry: React.FC = () => {
               Notes (optional)
             </label>
             <textarea
-              value={formData.text_content}
-              onChange={(e) => setFormData({ ...formData, text_content: e.target.value })}
+              value={formData.notes}
+                    onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
               placeholder="What's on your mind?"
               rows={4}
               className="w-full px-4 py-3 border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-bg-tertiary text-gray-900 dark:text-dark-text-primary placeholder-gray-500 dark:placeholder-dark-text-tertiary rounded-lg focus:ring-2 focus:ring-[#E9C46A] dark:focus:ring-dark-accent-primary focus:border-transparent outline-none resize-none transition-colors duration-300"
@@ -405,6 +413,6 @@ const NewEntry: React.FC = () => {
       </div>
     </div>
   )
-}
+})
 
 export default NewEntry

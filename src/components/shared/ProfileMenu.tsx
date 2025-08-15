@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { 
   User, 
@@ -9,11 +9,13 @@ import {
   Edit3,
   Shield
 } from 'lucide-react'
-import { useAuth } from '../contexts/AuthContext'
-import { supabase } from '../lib/supabase'
-import EditProfileModal from './EditProfileModal'
-import PrivacySecurityModal from './PrivacySecurityModal'
-import HelpSupportModal from './HelpSupportModal'
+
+import { useAuth } from '../../contexts/AuthContext'
+import { supabase } from '../../lib/supabase'
+import { TEXT } from '../../constants'
+import EditProfileModal from '../features/EditProfileModal'
+import PrivacySecurityModal from '../features/PrivacySecurityModal'
+import HelpSupportModal from '../features/HelpSupportModal'
 
 interface ProfileMenuProps {
   className?: string
@@ -27,7 +29,7 @@ interface MenuItem {
   variant?: 'default' | 'danger'
 }
 
-const ProfileMenu: React.FC<ProfileMenuProps> = ({ className = '' }) => {
+const ProfileMenu: React.FC<ProfileMenuProps> = React.memo(({ className = '' }) => {
   const [isOpen, setIsOpen] = useState(false)
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false)
   const [isPrivacySecurityOpen, setIsPrivacySecurityOpen] = useState(false)
@@ -104,7 +106,7 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({ className = '' }) => {
     }
   }, [isOpen])
 
-  const handleSignOut = async () => {
+  const handleSignOut = useCallback(async () => {
     try {
       await signOut()
       navigate('/auth')
@@ -112,45 +114,54 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({ className = '' }) => {
     } catch (error) {
       console.error('Error signing out:', error)
     }
-  }
+  }, [signOut, navigate])
 
-  const menuItems: MenuItem[] = [
+  // Memoized handlers
+  const handleEditProfile = useCallback(() => {
+    setIsEditProfileOpen(true)
+    setIsOpen(false)
+  }, [])
+
+  const handleSettings = useCallback(() => {
+    navigate('/settings')
+    setIsOpen(false)
+  }, [navigate])
+
+  const handlePrivacySecurity = useCallback(() => {
+    setIsPrivacySecurityOpen(true)
+    setIsOpen(false)
+  }, [])
+
+  const handleHelpSupport = useCallback(() => {
+    setIsHelpSupportOpen(true)
+    setIsOpen(false)
+  }, [])
+
+  const menuItems: MenuItem[] = useMemo(() => [
     {
       id: 'edit-profile',
       label: 'Edit Profile',
       icon: Edit3,
-      action: () => {
-        setIsEditProfileOpen(true)
-        setIsOpen(false)
-      }
+      action: handleEditProfile
     },
     {
       id: 'settings',
       label: 'Settings',
       icon: Settings,
-      action: () => {
-        navigate('/settings')
-        setIsOpen(false)
-      }
+      action: handleSettings
     },
 
     {
       id: 'privacy',
       label: 'Privacy & Security',
       icon: Shield,
-      action: () => {
-        setIsPrivacySecurityOpen(true)
-        setIsOpen(false)
-      }
+      action: handlePrivacySecurity
     },
     {
       id: 'help',
       label: 'Help & Support',
       icon: HelpCircle,
-      action: () => {
-        setIsHelpSupportOpen(true)
-        setIsOpen(false)
-      }
+      action: handleHelpSupport
     },
     {
       id: 'logout',
@@ -159,16 +170,16 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({ className = '' }) => {
       action: handleSignOut,
       variant: 'danger'
     }
-  ]
+  ], [handleEditProfile, handleSettings, handlePrivacySecurity, handleHelpSupport, handleSignOut])
 
-  const getInitials = (email: string) => {
+  const getInitials = useCallback((email: string) => {
     return email.charAt(0).toUpperCase()
-  }
+  }, [])
 
   // Handle avatar refresh when profile is updated
-  const handleAvatarUpdate = (newAvatarUrl: string | null) => {
+  const handleAvatarUpdate = useCallback((newAvatarUrl: string | null) => {
     setAvatarUrl(newAvatarUrl)
-  }
+  }, [])
 
   // Avatar component with image fallback
   const AvatarImage: React.FC<{ size: 'sm' | 'md', className?: string }> = ({ size, className = '' }) => {
@@ -297,6 +308,6 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({ className = '' }) => {
       />
     </div>
   )
-}
+})
 
-export default ProfileMenu
+export default ProfileMenu;

@@ -1,7 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { X, User, Mail, FileText, Camera, Save, Loader2 } from 'lucide-react'
-import { useAuth } from '../contexts/AuthContext'
-import { supabase } from '../lib/supabase'
+
+import { useAuth } from '../../contexts/AuthContext'
+import { supabase } from '../../lib/supabase'
+import { TEXT } from '../../constants'
 
 interface EditProfileModalProps {
   isOpen: boolean

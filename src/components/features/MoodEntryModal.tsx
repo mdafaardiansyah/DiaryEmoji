@@ -1,9 +1,11 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { X, Calendar, Volume2, Image as ImageIcon, Play, Pause } from 'lucide-react'
-import { MoodEntry, MediaAttachment } from '../types'
-import { getEmotionConfig } from '../constants/emotions'
 import { format } from 'date-fns'
-import { supabase } from '../lib/supabase'
+
+import { MoodEntry, MediaAttachment } from '../../types'
+import { getEmotionConfig } from '../../constants/emotions'
+import { supabase } from '../../lib/supabase'
+import { TEXT } from '../../constants'
 
 interface MoodEntryModalProps {
   entry: MoodEntry | null
@@ -11,11 +13,17 @@ interface MoodEntryModalProps {
   onClose: () => void
 }
 
-const MoodEntryModal: React.FC<MoodEntryModalProps> = ({ entry, isOpen, onClose }) => {
+const MoodEntryModal: React.FC<MoodEntryModalProps> = React.memo(({ entry, isOpen, onClose }) => {
   const [mediaAttachments, setMediaAttachments] = useState<MediaAttachment[]>([])
   const [loadingMedia, setLoadingMedia] = useState(false)
   const [audioPlaying, setAudioPlaying] = useState<string | null>(null)
   const [audioElement, setAudioElement] = useState<HTMLAudioElement | null>(null)
+
+  // Memoized emotion config
+  const emotionConfig = useMemo(() => getEmotionConfig(entry?.emotion), [entry?.emotion])
+
+  // Memoized formatted date
+  const formattedDate = useMemo(() => entry ? format(new Date(entry.created_at), 'EEEE, MMMM d, yyyy \u2022 h:mm a') : '', [entry?.created_at])
 
   useEffect(() => {
     if (entry && isOpen) {
@@ -30,7 +38,7 @@ const MoodEntryModal: React.FC<MoodEntryModalProps> = ({ entry, isOpen, onClose 
     }
   }, [entry, isOpen])
 
-  const fetchMediaAttachments = async () => {
+  const fetchMediaAttachments = useCallback(async () => {
     if (!entry) return
     
     setLoadingMedia(true)
@@ -49,9 +57,9 @@ const MoodEntryModal: React.FC<MoodEntryModalProps> = ({ entry, isOpen, onClose 
     } finally {
       setLoadingMedia(false)
     }
-  }
+  }, [entry])
 
-  const handleAudioPlay = (audioUrl: string) => {
+  const handleAudioPlay = useCallback((audioUrl: string) => {
     if (audioElement) {
       audioElement.pause()
     }
@@ -70,7 +78,7 @@ const MoodEntryModal: React.FC<MoodEntryModalProps> = ({ entry, isOpen, onClose 
     audio.play()
     setAudioElement(audio)
     setAudioPlaying(audioUrl)
-  }
+  }, [audioElement, audioPlaying])
 
   const handleBackdropClick = (e: React.MouseEvent) => {
     if (e.target === e.currentTarget) {
@@ -79,10 +87,8 @@ const MoodEntryModal: React.FC<MoodEntryModalProps> = ({ entry, isOpen, onClose 
   }
 
   if (!isOpen || !entry) return null
-
-  const emotionConfig = getEmotionConfig(entry.emotion)
-  const photos = mediaAttachments.filter(media => media.file_type === 'photo')
-  const voiceNotes = mediaAttachments.filter(media => media.file_type === 'voice')
+  const photos = mediaAttachments.filter(media => media.type === 'photo')
+  const voiceNotes = mediaAttachments.filter(media => media.type === 'voice')
 
   return (
     <div 
@@ -104,7 +110,7 @@ const MoodEntryModal: React.FC<MoodEntryModalProps> = ({ entry, isOpen, onClose 
                 {emotionConfig.label}
               </h2>
               <p className="text-sm text-gray-500 dark:text-dark-text-tertiary transition-colors duration-300">
-                Intensity: {entry.mood_intensity}/10
+                Intensity: {entry.intensity}/10
               </p>
             </div>
           </div>
@@ -122,18 +128,18 @@ const MoodEntryModal: React.FC<MoodEntryModalProps> = ({ entry, isOpen, onClose 
           <div className="flex items-center space-x-2 text-gray-600 dark:text-dark-text-secondary">
             <Calendar className="w-4 h-4" />
             <span className="text-sm">
-              {format(new Date(entry.created_at), 'EEEE, MMMM d, yyyy \u2022 h:mm a')}
+              {formattedDate}
             </span>
           </div>
 
           {/* Text Content */}
-          {entry.text_content && (
+          {entry.notes && (
             <div>
               <h3 className="text-sm font-medium text-gray-700 dark:text-dark-text-primary mb-2 transition-colors duration-300">
                 Notes
               </h3>
               <p className="text-gray-800 dark:text-dark-text-primary leading-relaxed transition-colors duration-300">
-                {entry.text_content}
+                {entry.notes}
               </p>
             </div>
           )}
@@ -157,10 +163,10 @@ const MoodEntryModal: React.FC<MoodEntryModalProps> = ({ entry, isOpen, onClose 
                     {photos.map((photo) => (
                       <div key={photo.id} className="relative group">
                         <img
-                          src={photo.file_url}
-                          alt={photo.file_name || 'Mood entry photo'}
+                          src={photo.url}
+                          alt={photo.filename || 'Mood entry photo'}
                           className="w-full h-24 object-cover rounded-lg shadow-sm hover:shadow-md transition-shadow cursor-pointer"
-                          onClick={() => window.open(photo.file_url, '_blank')}
+                          onClick={() => window.open(photo.url, '_blank')}
                         />
                         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 rounded-lg transition-colors flex items-center justify-center">
                           <ImageIcon className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -185,10 +191,10 @@ const MoodEntryModal: React.FC<MoodEntryModalProps> = ({ entry, isOpen, onClose 
                         className="flex items-center space-x-3 p-3 bg-gray-50 dark:bg-dark-bg-tertiary rounded-lg transition-colors duration-300"
                       >
                         <button
-                          onClick={() => handleAudioPlay(voice.file_url)}
+                          onClick={() => handleAudioPlay(voice.url)}
                           className="p-2 bg-[#E9C46A] dark:bg-dark-accent-primary hover:bg-[#E9C46A]/90 dark:hover:bg-dark-accent-primary/90 rounded-full transition-colors"
                         >
-                          {audioPlaying === voice.file_url ? (
+                          {audioPlaying === voice.url ? (
                             <Pause className="w-4 h-4 text-gray-800 dark:text-dark-text-primary" />
                           ) : (
                             <Play className="w-4 h-4 text-gray-800 dark:text-dark-text-primary" />
@@ -196,11 +202,11 @@ const MoodEntryModal: React.FC<MoodEntryModalProps> = ({ entry, isOpen, onClose 
                         </button>
                         <div className="flex-1">
                           <p className="text-sm font-medium text-gray-700 dark:text-dark-text-primary transition-colors duration-300">
-                            {voice.file_name || 'Voice Note'}
+                            {voice.filename || 'Voice Note'}
                           </p>
-                          {voice.file_size && (
+                          {voice.size && (
                             <p className="text-xs text-gray-500 dark:text-dark-text-tertiary transition-colors duration-300">
-                              {(voice.file_size / 1024).toFixed(1)} KB
+                              {(voice.size / 1024).toFixed(1)} KB
                             </p>
                           )}
                         </div>
@@ -234,6 +240,6 @@ const MoodEntryModal: React.FC<MoodEntryModalProps> = ({ entry, isOpen, onClose 
       </div>
     </div>
   )
-}
+})
 
-export default MoodEntryModal
+export default MoodEntryModal;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Calendar as CalendarIcon, List, Search, Filter } from 'lucide-react'
 import Calendar from 'react-calendar'
@@ -8,13 +8,13 @@ import { MoodEntry, EmotionType, FilterOptions } from '../types'
 import { getEmotionConfig } from '../constants/emotions'
 import { format, startOfDay, endOfDay, isWithinInterval } from 'date-fns'
 import 'react-calendar/dist/Calendar.css'
-import MoodEntryModal from '../components/MoodEntryModal'
+import MoodEntryModal from '../components/features/MoodEntryModal'
 
 type ViewMode = 'timeline' | 'calendar'
 type Value = Date | null
 type ValuePiece = Date | null
 
-const History: React.FC = () => {
+const History: React.FC = React.memo(() => {
   const navigate = useNavigate()
   const { user } = useAuth()
   const { entries, loading } = useMoodEntries()
@@ -27,21 +27,38 @@ const History: React.FC = () => {
     dateRange: { start: null, end: null },
     intensityRange: { min: 1, max: 10 }
   })
-  const [filteredEntries, setFilteredEntries] = useState<MoodEntry[]>([])
+
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [selectedEntry, setSelectedEntry] = useState<MoodEntry | null>(null)
 
-  useEffect(() => {
-    applyFilters()
-  }, [entries, searchTerm, filters])
+  // Memoized handlers
+  const handleViewModeChange = useCallback((mode: ViewMode) => {
+    setViewMode(mode)
+  }, [])
 
-  const applyFilters = () => {
+  const handleSearchChange = useCallback((term: string) => {
+    setSearchTerm(term)
+  }, [])
+
+  const handleEntryClick = useCallback((entry: MoodEntry) => {
+    setSelectedEntry(entry)
+    setIsModalOpen(true)
+  }, [])
+
+  const handleModalClose = useCallback(() => {
+    setIsModalOpen(false)
+    setSelectedEntry(null)
+  }, [])
+
+  // Memoized filtered entries with expensive filtering operations
+  const filteredEntries = useMemo(() => {
     let filtered = [...entries]
 
     // Search filter
     if (searchTerm.trim()) {
+      const searchLower = searchTerm.toLowerCase()
       filtered = filtered.filter(entry =>
-        entry.text_content?.toLowerCase().includes(searchTerm.toLowerCase())
+        entry.notes?.toLowerCase().includes(searchLower)
       )
     }
 
@@ -54,36 +71,37 @@ const History: React.FC = () => {
 
     // Date range filter
     if (filters.dateRange.start && filters.dateRange.end) {
+      const startDate = startOfDay(filters.dateRange.start)
+      const endDate = endOfDay(filters.dateRange.end)
       filtered = filtered.filter(entry => {
         const entryDate = new Date(entry.created_at)
-        return isWithinInterval(entryDate, {
-          start: startOfDay(filters.dateRange.start!),
-          end: endOfDay(filters.dateRange.end!)
-        })
+        return isWithinInterval(entryDate, { start: startDate, end: endDate })
       })
     }
 
     // Intensity filter
     filtered = filtered.filter(entry =>
-      entry.mood_intensity >= filters.intensityRange.min &&
-      entry.mood_intensity <= filters.intensityRange.max
+      entry.intensity >= filters.intensityRange.min &&
+      entry.intensity <= filters.intensityRange.max
     )
 
-    setFilteredEntries(filtered)
-  }
+    return filtered
+  }, [entries, searchTerm, filters])
 
-  const getEntriesForDate = (date: Date): MoodEntry[] => {
+  // Memoized date-related functions for calendar performance
+  const getEntriesForDate = useCallback((date: Date): MoodEntry[] => {
+    const dateStr = format(date, 'yyyy-MM-dd')
     return entries.filter(entry => {
       const entryDate = new Date(entry.created_at)
-      return format(entryDate, 'yyyy-MM-dd') === format(date, 'yyyy-MM-dd')
+      return format(entryDate, 'yyyy-MM-dd') === dateStr
     })
-  }
+  }, [entries])
 
-  const hasEntryOnDate = (date: Date): boolean => {
+  const hasEntryOnDate = useCallback((date: Date): boolean => {
     return getEntriesForDate(date).length > 0
-  }
+  }, [getEntriesForDate])
 
-  const getDateTileContent = ({ date }: { date: Date }) => {
+  const getDateTileContent = useCallback(({ date }: { date: Date }) => {
     const dayEntries = getEntriesForDate(date)
     if (dayEntries.length === 0) return null
 
@@ -92,25 +110,25 @@ const History: React.FC = () => {
         <div className="w-2 h-2 bg-[#E9C46A] rounded-full"></div>
       </div>
     )
-  }
+  }, [getEntriesForDate])
 
-  const toggleEmotionFilter = (emotion: EmotionType) => {
+  const toggleEmotionFilter = useCallback((emotion: EmotionType) => {
     setFilters(prev => ({
       ...prev,
       emotions: prev.emotions.includes(emotion)
         ? prev.emotions.filter(e => e !== emotion)
         : [...prev.emotions, emotion]
     }))
-  }
+  }, [])
 
-  const clearFilters = () => {
+  const clearFilters = useCallback(() => {
     setFilters({
       emotions: [],
       dateRange: { start: null, end: null },
       intensityRange: { min: 1, max: 10 }
     })
     setSearchTerm('')
-  }
+  }, [])
 
   if (!user) {
     return (
@@ -146,7 +164,7 @@ const History: React.FC = () => {
           {/* View Mode Toggle */}
           <div className="flex bg-white/80 dark:bg-dark-bg-primary rounded-lg p-1 transition-colors duration-300">
             <button
-              onClick={() => setViewMode('timeline')}
+              onClick={() => handleViewModeChange('timeline')}
               className={`flex items-center space-x-2 px-4 py-2 rounded-md transition-colors duration-300 ${
                 viewMode === 'timeline'
                   ? 'bg-[#E9C46A] dark:bg-dark-accent-primary text-gray-800 dark:text-dark-text-primary'
@@ -157,7 +175,7 @@ const History: React.FC = () => {
               <span>Timeline</span>
             </button>
             <button
-              onClick={() => setViewMode('calendar')}
+              onClick={() => handleViewModeChange('calendar')}
               className={`flex items-center space-x-2 px-4 py-2 rounded-md transition-colors duration-300 ${
                 viewMode === 'calendar'
                   ? 'bg-[#E9C46A] dark:bg-dark-accent-primary text-gray-800 dark:text-dark-text-primary'
@@ -180,7 +198,7 @@ const History: React.FC = () => {
                 type="text"
                 placeholder="Search your entries..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
                 className="w-full pl-10 pr-4 py-2 border border-gray-200 dark:border-dark-border rounded-lg focus:ring-2 focus:ring-[#E9C46A] dark:focus:ring-dark-accent-primary focus:border-transparent outline-none bg-white dark:bg-dark-bg-primary text-gray-900 dark:text-dark-text-primary transition-colors duration-300"
               />
             </div>
@@ -294,10 +312,7 @@ const History: React.FC = () => {
                   <div
                     key={entry.id}
                     className="bg-white/80 dark:bg-dark-bg-primary backdrop-blur-sm rounded-xl p-6 shadow-lg dark:shadow-dark-border hover:shadow-xl dark:hover:shadow-dark-border transition-shadow duration-300 cursor-pointer"
-                    onClick={() => {
-                      setSelectedEntry(entry)
-                      setIsModalOpen(true)
-                    }}
+                    onClick={() => handleEntryClick(entry)}
                   >
                     <div className="flex items-start space-x-4">
                       <div
@@ -313,7 +328,7 @@ const History: React.FC = () => {
                               {emotionConfig.label}
                             </h3>
                             <span className="font-sans text-sm text-gray-500 dark:text-dark-text-tertiary transition-colors duration-300">
-                              Intensity: {entry.mood_intensity}/10
+                              Intensity: {entry.intensity}/10
                             </span>
                           </div>
                           <p className="font-sans text-sm text-gray-500 dark:text-dark-text-tertiary transition-colors duration-300">
@@ -321,8 +336,8 @@ const History: React.FC = () => {
                           </p>
                         </div>
                         
-                        {entry.text_content && (
-                          <p className="font-sans text-gray-700 dark:text-dark-text-primary mb-3 transition-colors duration-300">{entry.text_content}</p>
+                        {entry.notes && (
+                          <p className="font-sans text-gray-700 dark:text-dark-text-primary mb-3 transition-colors duration-300">{entry.notes}</p>
                         )}
                         
                         <div className="flex items-center space-x-4">
@@ -392,10 +407,7 @@ const History: React.FC = () => {
                         <div
                           key={entry.id}
                           className="p-3 bg-gray-50 dark:bg-dark-bg-tertiary rounded-lg transition-colors duration-300 cursor-pointer hover:bg-gray-100 dark:hover:bg-dark-bg-secondary"
-                          onClick={() => {
-                            setSelectedEntry(entry)
-                            setIsModalOpen(true)
-                          }}
+                          onClick={() => handleEntryClick(entry)}
                         >
                           <div className="flex items-center space-x-2 mb-2">
                             <div
@@ -408,12 +420,12 @@ const History: React.FC = () => {
                               {emotionConfig.label}
                             </span>
                             <span className="text-xs text-gray-500 dark:text-dark-text-tertiary transition-colors duration-300">
-                              {entry.mood_intensity}/10
+                              {entry.intensity}/10
                             </span>
                           </div>
-                          {entry.text_content && (
+                          {entry.notes && (
                             <p className="text-sm text-gray-600 dark:text-dark-text-secondary line-clamp-2 transition-colors duration-300">
-                              {entry.text_content}
+                              {entry.notes}
                             </p>
                           )}
                           <p className="text-xs text-gray-500 dark:text-dark-text-tertiary mt-1 transition-colors duration-300">
@@ -439,10 +451,7 @@ const History: React.FC = () => {
         <MoodEntryModal
           entry={selectedEntry}
           isOpen={isModalOpen}
-          onClose={() => {
-            setIsModalOpen(false)
-            setSelectedEntry(null)
-          }}
+          onClose={handleModalClose}
         />
       )}
 
@@ -475,6 +484,6 @@ const History: React.FC = () => {
       `}</style>
     </div>
   )
-}
+})
 
-export default History
+export default History;

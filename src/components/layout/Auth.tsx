@@ -1,8 +1,8 @@
 import React, { useState } from 'react'
 import { Eye, EyeOff, Mail, Lock, User, Heart } from 'lucide-react'
-import { useAuth } from '../contexts/AuthContext'
+import { useAuth } from '../../contexts/AuthContext'
 
-const Auth: React.FC = () => {
+const Auth: React.FC = React.memo(() => {
   const [isLogin, setIsLogin] = useState(true)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -244,6 +244,6 @@ const Auth: React.FC = () => {
       </div>
     </div>
   )
-}
+})
 
 export default Auth

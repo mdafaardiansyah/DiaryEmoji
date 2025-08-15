@@ -1,16 +1,18 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, Calendar, TrendingUp, Flame } from 'lucide-react'
+import { format } from 'date-fns'
+
 import { useAuth } from '../contexts/AuthContext'
 import { useMoodEntries } from '../hooks/useMoodEntries'
 import { MoodEntry, MoodStreak } from '../types'
 import { getEmotionConfig } from '../constants/emotions'
-import { format } from 'date-fns'
-import MoodEntryModal from '../components/MoodEntryModal'
-import ProfileMenu from '../components/ProfileMenu'
-import { NotificationMenu } from '../components/NotificationMenu'
+import { NAVIGATION, BUTTONS, FORM_LABELS, COLORS } from '../constants'
+import MoodEntryModal from '../components/features/MoodEntryModal'
+import ProfileMenu from '../components/shared/ProfileMenu'
+import { NotificationMenu } from '../components/shared/NotificationMenu'
 
-const Home: React.FC = () => {
+const Home: React.FC = React.memo(() => {
   const { user, loading: authLoading } = useAuth()
   const { entries, loading, getMoodStreak, getRecentEntries } = useMoodEntries()
 
@@ -18,22 +20,29 @@ const Home: React.FC = () => {
   const [selectedEntry, setSelectedEntry] = useState<MoodEntry | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
 
-  useEffect(() => {
-    if (user && !authLoading) {
-      loadData()
-    }
-  }, [user, authLoading])
+  // Memoized recent entries to avoid unnecessary re-renders
+  const recentEntries = useMemo(() => entries.slice(0, 3), [entries])
 
+  // Memoized entry click handler
+  const handleEntryClick = useCallback((entry: MoodEntry) => {
+    setSelectedEntry(entry)
+    setIsModalOpen(true)
+  }, [])
 
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const streakData = await getMoodStreak()
       setStreak(streakData)
     } catch (error) {
       console.error('Error loading home data:', error)
     }
-  }
+  }, [getMoodStreak])
+
+  useEffect(() => {
+    if (user && !authLoading) {
+      loadData()
+    }
+  }, [user, authLoading, loadData])
 
   if (authLoading) {
     return (
@@ -159,16 +168,13 @@ const Home: React.FC = () => {
             </div>
           ) : entries.length > 0 ? (
             <div className="space-y-3">
-              {entries.slice(0, 3).map((entry) => {
+              {recentEntries.map((entry) => {
                 const emotionConfig = getEmotionConfig(entry.emotion)
                 return (
                   <div
                     key={entry.id}
                     className="flex items-center space-x-4 p-4 bg-gray-50 dark:bg-dark-bg-tertiary rounded-lg hover:bg-gray-100 dark:hover:bg-dark-bg-tertiary/80 transition-colors duration-300 cursor-pointer"
-                    onClick={() => {
-                      setSelectedEntry(entry)
-                      setIsModalOpen(true)
-                    }}
+                    onClick={() => handleEntryClick(entry)}
                   >
                     <div
                       className="w-12 h-12 rounded-full flex items-center justify-center text-white font-semibold"
@@ -182,12 +188,12 @@ const Home: React.FC = () => {
                           {emotionConfig.label}
                         </h3>
                         <span className="font-sans text-sm text-gray-500 dark:text-dark-text-tertiary transition-colors duration-300">
-                          Intensity: {entry.mood_intensity}/10
+                          Intensity: {entry.intensity}/10
                         </span>
                       </div>
-                      {entry.text_content && (
+                      {entry.notes && (
                         <p className="font-sans text-gray-600 dark:text-dark-text-secondary text-sm mt-1 line-clamp-2 transition-colors duration-300">
-                          {entry.text_content}
+                          {entry.notes}
                         </p>
                       )}
                       <p className="font-sans text-xs text-gray-500 dark:text-dark-text-tertiary mt-1 transition-colors duration-300">
@@ -252,6 +258,6 @@ const Home: React.FC = () => {
       )}
     </div>
   )
-}
+})
 
 export default Home

@@ -5,6 +5,7 @@ export interface PrivacySettings {
   dataVisibility: 'private' | 'friends' | 'public';
   activityTracking: boolean;
   analyticsOptIn: boolean;
+  dataSharing: boolean;
   thirdPartySharing: boolean;
   locationTracking: boolean;
   profileVisibility: 'private' | 'public';
@@ -97,20 +98,59 @@ export interface ComplianceSettings {
 
 // User Preferences (General Settings)
 export interface UserPreferences {
+  // User identification
+  user_id?: string;
+  
+  // Display preferences
   theme: 'light' | 'dark' | 'system';
   language: string;
   timezone: string;
   dateFormat: string;
   timeFormat: '12h' | '24h';
+  
+  // Notification preferences - new structure
   notifications: {
     dailyReminders: boolean;
     reminderTime: string;
     weeklyReports: boolean;
     achievementAlerts: boolean;
   };
+  
+  // Notification preferences - legacy structure
+  notification_settings?: {
+    daily_reminder: boolean;
+    reminder_time: string;
+    weekly_reports: boolean;
+    achievement_alerts: boolean;
+  };
+  
+  // Privacy settings - new structure
   privacy: PrivacySettings;
+  
+  // Privacy settings - legacy structure
+  privacy_settings?: {
+    data_sharing: boolean;
+    analytics_opt_in: boolean;
+    data_visibility: 'private' | 'friends' | 'public';
+    activity_tracking: boolean;
+  };
+  
+  // Security settings - new structure
   security: SecuritySettings;
+  
+  // Security settings - legacy structure
+  security_settings?: {
+    two_factor_enabled: boolean;
+    login_notifications: boolean;
+    session_timeout: number;
+  };
+  
+  // Data retention settings
   dataRetention: string;
+  
+  // Compliance settings
+  dataProcessingConsent: boolean;
+  marketingCommunications: boolean;
   compliance: ComplianceSettings;
 }
 

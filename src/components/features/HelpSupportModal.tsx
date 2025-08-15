@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { X, Search, Mail, Phone, MessageSquare, Book, AlertCircle, Star, Send, ChevronDown, ChevronRight } from 'lucide-react';
-import { useAuth } from "../contexts/AuthContext";
-import { supabase } from '../lib/supabase';
+import React, { useState, useEffect } from 'react'
+import { X, Search, Mail, Phone, MessageSquare, Book, AlertCircle, Star, Send, ChevronDown, ChevronRight } from 'lucide-react'
+
+import { useAuth } from '../../contexts/AuthContext'
+import { supabase } from '../../lib/supabase'
+import { TEXT } from '../../constants'
 
 interface HelpSupportModalProps {
   isOpen: boolean;

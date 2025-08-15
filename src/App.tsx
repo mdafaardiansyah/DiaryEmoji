@@ -1,15 +1,17 @@
 import React from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { handleBoundaryError } from './utils/errorHandling'
 import Home from './pages/Home'
 import NewEntry from './pages/NewEntry'
 import History from './pages/History'
 import Trends from './pages/Trends'
 import Settings from './pages/Settings'
-import Auth from './components/Auth'
+import Auth from './components/layout/Auth'
 
 // Protected Route component
-const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const ProtectedRoute: React.FC<{ children: React.ReactNode }> = React.memo(({ children }) => {
   const { user, loading } = useAuth()
 
   if (loading) {
@@ -25,9 +27,10 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 
   return user ? <>{children}</> : <Navigate to="/auth" replace />
 }
+)
 
 // Public Route component (redirects to home if already authenticated)
-const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const PublicRoute: React.FC<{ children: React.ReactNode }> = React.memo(({ children }) => {
   const { user, loading } = useAuth()
 
   if (loading) {
@@ -42,14 +45,18 @@ const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   }
 
   return user ? <Navigate to="/" replace /> : <>{children}</>
-}
+})
 
-function App() {
+const App = React.memo(() => {
   return (
-    <AuthProvider>
-      <Router>
-        <div className="App">
-          <Routes>
+    <ErrorBoundary 
+      onError={handleBoundaryError}
+      showDetails={process.env.NODE_ENV === 'development'}
+    >
+      <AuthProvider>
+        <Router>
+          <div className="App">
+            <Routes>
             {/* Public routes */}
             <Route 
               path="/auth" 
@@ -104,11 +111,12 @@ function App() {
             
             {/* Catch all route - redirect to home */}
             <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </div>
-      </Router>
-    </AuthProvider>
+            </Routes>
+          </div>
+        </Router>
+      </AuthProvider>
+    </ErrorBoundary>
   )
-}
+})
 
 export default App

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, TrendingUp, Calendar, BarChart3 } from 'lucide-react'
 import {
@@ -32,19 +32,28 @@ ChartJS.register(
 
 type TimeRange = '7d' | '30d' | '90d' | '1y'
 
-const Trends: React.FC = () => {
+const Trends: React.FC = React.memo(() => {
   const navigate = useNavigate()
   const { user } = useAuth()
   const { entries, loading } = useMoodEntries()
   const [timeRange, setTimeRange] = useState<TimeRange>('30d')
   const [selectedMetric, setSelectedMetric] = useState<'intensity' | 'frequency'>('intensity')
 
-  const timeRangeOptions = {
+  // Memoized handlers
+  const handleTimeRangeChange = useCallback((range: TimeRange) => {
+    setTimeRange(range)
+  }, [])
+
+  const handleMetricChange = useCallback((metric: 'intensity' | 'frequency') => {
+    setSelectedMetric(metric)
+  }, [])
+
+  const timeRangeOptions = useMemo(() => ({
     '7d': { label: '7 Days', days: 7 },
     '30d': { label: '30 Days', days: 30 },
     '90d': { label: '90 Days', days: 90 },
     '1y': { label: '1 Year', days: 365 }
-  }
+  }), [])
 
   const filteredEntries = useMemo(() => {
     const days = timeRangeOptions[timeRange].days
@@ -55,7 +64,7 @@ const Trends: React.FC = () => {
       const entryDate = new Date(entry.created_at)
       return isWithinInterval(entryDate, { start: startDate, end: endDate })
     })
-  }, [entries, timeRange])
+  }, [entries, timeRange, timeRangeOptions])
 
   // Line Chart Data
   const lineChartData = useMemo(() => {
@@ -71,7 +80,7 @@ const Trends: React.FC = () => {
       
       if (selectedMetric === 'intensity') {
         const avgIntensity = dayEntries.length > 0 
-          ? dayEntries.reduce((sum, entry) => sum + entry.mood_intensity, 0) / dayEntries.length
+          ? dayEntries.reduce((sum, entry) => sum + entry.intensity, 0) / dayEntries.length
           : null
         return { date, value: avgIntensity }
       } else {
@@ -98,7 +107,7 @@ const Trends: React.FC = () => {
         },
       ],
     }
-  }, [filteredEntries, timeRange, selectedMetric])
+  }, [filteredEntries, timeRange, selectedMetric, timeRangeOptions])
 
   // Emotion Breakdown Data
   const emotionBreakdown = useMemo(() => {
@@ -129,7 +138,7 @@ const Trends: React.FC = () => {
   // Word Cloud Data (simplified as tag cloud)
   const wordCloudData = useMemo(() => {
     const allText = filteredEntries
-      .map(entry => entry.text_content || '')
+      .map(entry => entry.notes || '')
       .join(' ')
       .toLowerCase()
     
@@ -159,7 +168,7 @@ const Trends: React.FC = () => {
       }
     }
 
-    const avgIntensity = filteredEntries.reduce((sum, entry) => sum + entry.mood_intensity, 0) / filteredEntries.length
+    const avgIntensity = filteredEntries.reduce((sum, entry) => sum + entry.intensity, 0) / filteredEntries.length
     
     const emotionCounts = filteredEntries.reduce((acc, entry) => {
       acc[entry.emotion] = (acc[entry.emotion] || 0) + 1
@@ -175,10 +184,10 @@ const Trends: React.FC = () => {
     const secondHalf = filteredEntries.slice(midPoint)
     
     const firstHalfAvg = firstHalf.length > 0 
-      ? firstHalf.reduce((sum, entry) => sum + entry.mood_intensity, 0) / firstHalf.length 
+      ? firstHalf.reduce((sum, entry) => sum + entry.intensity, 0) / firstHalf.length 
       : 0
     const secondHalfAvg = secondHalf.length > 0 
-      ? secondHalf.reduce((sum, entry) => sum + entry.mood_intensity, 0) / secondHalf.length 
+      ? secondHalf.reduce((sum, entry) => sum + entry.intensity, 0) / secondHalf.length 
       : 0
     
     const intensityTrend = secondHalfAvg - firstHalfAvg
@@ -227,7 +236,7 @@ const Trends: React.FC = () => {
             {Object.entries(timeRangeOptions).map(([key, option]) => (
               <button
                 key={key}
-                onClick={() => setTimeRange(key as TimeRange)}
+                onClick={() => handleTimeRangeChange(key as TimeRange)}
                 className={`px-3 py-2 rounded-md text-sm transition-colors duration-300 ${
                   timeRange === key
                     ? 'bg-[#E9C46A] dark:bg-dark-accent-primary text-gray-800 dark:text-dark-text-primary'
@@ -321,7 +330,7 @@ const Trends: React.FC = () => {
                 <h2 className="font-display text-xl font-semibold text-gray-800 dark:text-dark-text-primary transition-colors duration-300">Mood Trends</h2>
                 <div className="flex bg-gray-100 dark:bg-dark-bg-tertiary rounded-lg p-1 transition-colors duration-300">
                   <button
-                    onClick={() => setSelectedMetric('intensity')}
+                    onClick={() => handleMetricChange('intensity')}
                     className={`px-3 py-1 rounded-md text-sm transition-colors duration-300 ${
                       selectedMetric === 'intensity'
                         ? 'bg-white dark:bg-dark-bg-secondary text-gray-800 dark:text-dark-text-primary shadow-sm dark:shadow-dark-border'
@@ -331,7 +340,7 @@ const Trends: React.FC = () => {
                     Intensity
                   </button>
                   <button
-                    onClick={() => setSelectedMetric('frequency')}
+                    onClick={() => handleMetricChange('frequency')}
                     className={`px-3 py-1 rounded-md text-sm transition-colors duration-300 ${
                       selectedMetric === 'frequency'
                         ? 'bg-white dark:bg-dark-bg-secondary text-gray-800 dark:text-dark-text-primary shadow-sm dark:shadow-dark-border'
@@ -425,6 +434,6 @@ const Trends: React.FC = () => {
       </div>
     </div>
   )
-}
+})
 
-export default Trends
+export default Trends;

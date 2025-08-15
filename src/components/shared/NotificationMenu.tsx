@@ -1,15 +1,17 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Bell, X, Check, CheckCheck, Trash2, Clock } from 'lucide-react';
-import { Notification, NotificationGroup } from '../types/notifications';
-import { useAuth } from '../contexts/AuthContext';
-import { supabase } from '../lib/supabase';
-import { formatDistanceToNow } from 'date-fns';
+import React, { useState, useEffect, useRef } from 'react'
+import { Bell, X, Check, CheckCheck, Trash2, Clock } from 'lucide-react'
+import { formatDistanceToNow } from 'date-fns'
+
+import { useAuth } from '../../contexts/AuthContext'
+import { Notification, NotificationGroup } from '../../types/notifications'
+import { supabase } from '../../lib/supabase'
+import { TEXT } from '../../constants'
 
 interface NotificationMenuProps {
   className?: string;
 }
 
-export const NotificationMenu: React.FC<NotificationMenuProps> = ({ className = '' }) => {
+export const NotificationMenu: React.FC<NotificationMenuProps> = React.memo(({ className = '' }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(false);
@@ -367,4 +369,4 @@ export const NotificationMenu: React.FC<NotificationMenuProps> = ({ className = 
       )}
     </div>
   );
-};
+});

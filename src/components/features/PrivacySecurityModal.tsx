@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react'
 import { X, Shield, Eye, Activity, BarChart3, Users, Key, Smartphone, Clock, Download, Trash2 } from 'lucide-react'
-import { useAuth } from '../contexts/AuthContext'
-import { supabase, withRetry, getConnectionStatus } from '../lib/supabase'
+
+import { useAuth } from '../../contexts/AuthContext'
+import { supabase, withRetry, getConnectionStatus } from '../../lib/supabase'
+import { TEXT } from '../../constants'
 
 interface PrivacySecurityModalProps {
   isOpen: boolean
@@ -21,7 +23,7 @@ interface SecuritySettings {
   sessionTimeout: number
 }
 
-const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOpen, onClose }) => {
+const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = React.memo(({ isOpen, onClose }) => {
   const { user } = useAuth()
   const [activeTab, setActiveTab] = useState<'privacy' | 'security' | 'data'>('privacy')
   const [isLoading, setIsLoading] = useState(false)
@@ -489,6 +491,6 @@ const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOpen, onC
       </div>
     </div>
   )
-}
+})
 
 export default PrivacySecurityModal

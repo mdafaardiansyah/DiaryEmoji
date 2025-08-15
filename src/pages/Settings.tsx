@@ -1,13 +1,52 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, User, Download, Trash2, Moon, Sun, Bell, Shield, HelpCircle, LogOut, Lock, Eye, EyeOff, Smartphone, History, Key, FileText, Cookie, Globe, UserCheck, Settings as SettingsIcon, Monitor, MapPin, Calendar, AlertTriangle, CheckCircle, X, QrCode, Copy, RefreshCw, Clock, ExternalLink, Image, ChevronRight, Upload, Mail } from 'lucide-react'
+import {
+  ArrowLeft,
+  User,
+  Download,
+  Trash2,
+  Moon,
+  Sun,
+  Bell,
+  Shield,
+  HelpCircle,
+  LogOut,
+  Lock,
+  Eye,
+  EyeOff,
+  Smartphone,
+  History,
+  Key,
+  FileText,
+  Cookie,
+  Globe,
+  UserCheck,
+  Settings as SettingsIcon,
+  Monitor,
+  MapPin,
+  Calendar,
+  AlertTriangle,
+  CheckCircle,
+  X,
+  QrCode,
+  Copy,
+  RefreshCw,
+  Clock,
+  ExternalLink,
+  Image,
+  ChevronRight,
+  Upload,
+  Mail
+} from 'lucide-react'
+
 import { useAuth } from '../contexts/AuthContext'
 import { useMoodEntries } from '../hooks/useMoodEntries'
 import { useTheme } from '../hooks/useTheme'
 import { supabase, withRetry, getConnectionStatus } from '../lib/supabase'
 import { UserPreferences } from '../types'
+import { NAVIGATION, BUTTONS, FORM_LABELS, SETTINGS_SECTIONS, PRIVACY_LABELS, SECURITY_LABELS, DATA_LABELS, FILE_LIMITS, SESSION, DATA_RETENTION, COLORS } from '../constants'
 
-const Settings: React.FC = () => {
+const Settings: React.FC = React.memo(() => {
   const navigate = useNavigate()
   const { user, signOut } = useAuth()
   const { entries } = useMoodEntries()
@@ -57,35 +96,44 @@ const Settings: React.FC = () => {
   const [showSelectiveDelete, setShowSelectiveDelete] = useState({ type: '', show: false })
   const [selectiveDeleteConfirm, setSelectiveDeleteConfirm] = useState('')
 
-  useEffect(() => {
+  const loadAllData = useCallback(async () => {
     if (user) {
-      loadPreferences()
-      loadActiveSessions()
-      loadLoginHistory()
+      await Promise.all([
+        loadPreferences(),
+        loadActiveSessions(),
+        loadLoginHistory()
+      ])
     }
   }, [user])
 
+  useEffect(() => {
+    loadAllData()
+  }, [loadAllData])
+
+  // Memoized password validation
+  const passwordValidationErrors = useMemo(() => {
+    const errors: string[] = []
+    if (passwordForm.new && passwordForm.new.length < 8) {
+      errors.push('New password must be at least 8 characters long')
+    }
+    if (passwordForm.new && passwordForm.confirm && passwordForm.new !== passwordForm.confirm) {
+      errors.push('New passwords do not match')
+    }
+    if (passwordForm.new && !/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(passwordForm.new)) {
+      errors.push('Password must contain at least one uppercase letter, one lowercase letter, and one number')
+    }
+    return errors
+  }, [passwordForm.new, passwordForm.confirm])
+
   // Password change functionality
-  const handlePasswordChange = async (e: React.FormEvent) => {
+  const handlePasswordChange = useCallback(async (e: React.FormEvent) => {
     e.preventDefault()
     setPasswordErrors([])
     setPasswordLoading(true)
 
     try {
-      // Validate passwords
-      const errors: string[] = []
-      if (passwordForm.new.length < 8) {
-        errors.push('New password must be at least 8 characters long')
-      }
-      if (passwordForm.new !== passwordForm.confirm) {
-        errors.push('New passwords do not match')
-      }
-      if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(passwordForm.new)) {
-        errors.push('Password must contain at least one uppercase letter, one lowercase letter, and one number')
-      }
-
-      if (errors.length > 0) {
-        setPasswordErrors(errors)
+      if (passwordValidationErrors.length > 0) {
+        setPasswordErrors(passwordValidationErrors)
         return
       }
 
@@ -105,10 +153,10 @@ const Settings: React.FC = () => {
     } finally {
       setPasswordLoading(false)
     }
-  }
+  }, [passwordForm.new, passwordValidationErrors])
 
   // 2FA Setup functionality
-  const setup2FA = async () => {
+  const setup2FA = useCallback(async () => {
     setSecurityLoading(true)
     try {
       // Note: Supabase doesn't have built-in 2FA API yet
@@ -149,10 +197,10 @@ const Settings: React.FC = () => {
     } finally {
       setSecurityLoading(false)
     }
-  }
+  }, [user?.email])
 
   // Load active sessions
-  const loadActiveSessions = async () => {
+  const loadActiveSessions = useCallback(async () => {
     setSessionLoading(true)
     try {
       // Get current session info from Supabase with retry logic
@@ -199,10 +247,10 @@ const Settings: React.FC = () => {
     } finally {
       setSessionLoading(false)
     }
-  }
+  }, [user?.id])
 
   // Load login history
-  const loadLoginHistory = async () => {
+  const loadLoginHistory = useCallback(async () => {
     try {
       // Note: Supabase doesn't provide built-in login history
       // In a production app, you'd create a custom table to track login events
@@ -235,7 +283,7 @@ const Settings: React.FC = () => {
     } catch (error) {
       console.error('Error loading login history:', error)
     }
-  }
+  }, [user?.id, user?.last_sign_in_at])
 
   // Terminate session
   const terminateSession = async (sessionId: string) => {
@@ -545,13 +593,17 @@ const Settings: React.FC = () => {
           user_id: user!.id,
           theme: 'light',
           notification_settings: {
-            daily_reminder: true,
-            reminder_time: '20:00'
-          },
+          daily_reminder: true,
+          reminder_time: '09:00',
+          weekly_reports: false,
+          achievement_alerts: true
+        },
           privacy_settings: {
-            data_sharing: false,
-            analytics: true
-          },
+        data_sharing: false,
+        analytics_opt_in: true,
+        data_visibility: 'private' as const,
+        activity_tracking: true
+      },
           timezone: 'UTC'
         }
         
@@ -688,11 +740,15 @@ const Settings: React.FC = () => {
         theme: 'light',
         notification_settings: {
           daily_reminder: true,
-          reminder_time: '20:00'
+          reminder_time: '09:00',
+          weekly_reports: false,
+          achievement_alerts: true
         },
         privacy_settings: {
           data_sharing: false,
-          analytics: true
+          analytics_opt_in: true,
+          data_visibility: 'private' as const,
+          activity_tracking: true
         },
         timezone: 'UTC'
       })
@@ -781,7 +837,7 @@ const Settings: React.FC = () => {
               </div>
               <div className="p-3 sm:p-4 bg-gray-50 dark:bg-dark-bg-secondary rounded-lg">
                 <p className="text-xl sm:text-2xl font-bold text-gray-800 dark:text-dark-text-primary">
-                  {entries.length > 0 ? (entries.reduce((sum, entry) => sum + entry.mood_intensity, 0) / entries.length).toFixed(1) : '0'}
+                  {entries.length > 0 ? (entries.reduce((sum, entry) => sum + entry.intensity, 0) / entries.length).toFixed(1) : '0'}
                 </p>
                 <p className="font-sans text-xs sm:text-sm text-gray-600 dark:text-dark-text-secondary">Avg. Intensity</p>
               </div>
@@ -2300,6 +2356,6 @@ const Settings: React.FC = () => {
       )}
     </div>
   )
-}
+})
 
 export default Settings
