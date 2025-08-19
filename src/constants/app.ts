@@ -1,18 +1,20 @@
 // Application Constants
 
-// File Upload Limits
+import { FILE_VALIDATION, NUMERIC_RANGES, PASSWORD_REQUIREMENTS, FIELD_LIMITS } from './validationConstants';
+
+// File Upload Limits (using centralized constants)
 export const FILE_LIMITS = {
-  maxSize: 5 * 1024 * 1024, // 5MB
-  maxFiles: 10,
-  allowedImageTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
-  allowedAudioTypes: ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/webm']
+  maxSize: FILE_VALIDATION.maxSize,
+  maxFiles: FILE_VALIDATION.maxFiles,
+  allowedImageTypes: FILE_VALIDATION.allowedImageTypes,
+  allowedAudioTypes: FILE_VALIDATION.allowedAudioTypes
 } as const;
 
-// Session & Timeout Settings
+// Session & Timeout Settings (using centralized constants)
 export const SESSION = {
-  defaultTimeout: 30, // minutes
-  maxTimeout: 480,    // 8 hours
-  minTimeout: 5,      // 5 minutes
+  defaultTimeout: NUMERIC_RANGES.SESSION_DEFAULT, // minutes
+  maxTimeout: NUMERIC_RANGES.SESSION_MAX,    // 8 hours
+  minTimeout: NUMERIC_RANGES.SESSION_MIN,      // 5 minutes
   refreshThreshold: 5 // minutes before expiry
 } as const;
 
@@ -28,11 +30,11 @@ export const DATA_RETENTION = {
   defaultPeriod: '1year'
 } as const;
 
-// Pagination
+// Pagination (using centralized constants)
 export const PAGINATION = {
-  defaultPageSize: 20,
-  maxPageSize: 100,
-  minPageSize: 5
+  defaultPageSize: NUMERIC_RANGES.PAGE_SIZE_DEFAULT,
+  maxPageSize: NUMERIC_RANGES.PAGE_SIZE_MAX,
+  minPageSize: NUMERIC_RANGES.PAGE_SIZE_MIN
 } as const;
 
 // Chart Configuration
@@ -50,11 +52,11 @@ export const CHART_CONFIG = {
   }
 } as const;
 
-// Intensity Scale
+// Intensity Scale (using centralized constants)
 export const INTENSITY_SCALE = {
-  min: 1,
-  max: 10,
-  default: 5,
+  min: NUMERIC_RANGES.INTENSITY_MIN,
+  max: NUMERIC_RANGES.INTENSITY_MAX,
+  default: NUMERIC_RANGES.INTENSITY_DEFAULT,
   step: 1
 } as const;
 
@@ -65,9 +67,9 @@ export const EXPORT_FORMATS = {
   pdf: 'PDF'
 } as const;
 
-// Import Validation
+// Import Validation (using centralized constants)
 export const IMPORT_VALIDATION = {
-  maxEntries: 10000,
+  maxEntries: NUMERIC_RANGES.IMPORT_ENTRIES_MAX,
   requiredHeaders: ['date', 'emotion', 'intensity', 'notes'],
   dateFormats: ['YYYY-MM-DD', 'MM/DD/YYYY', 'DD/MM/YYYY']
 } as const;
@@ -147,26 +149,19 @@ export const SUCCESS_MESSAGES = {
   dataImported: 'Data imported successfully!'
 } as const;
 
-// Form Validation
+// Form Validation (using centralized constants)
 export const VALIDATION = {
-  password: {
-    minLength: 8,
-    maxLength: 128,
-    requireUppercase: true,
-    requireLowercase: true,
-    requireNumbers: true,
-    requireSpecialChars: true
-  },
+  password: PASSWORD_REQUIREMENTS,
   notes: {
-    maxLength: 2000
+    maxLength: FIELD_LIMITS.NOTES_MAX
   },
   profile: {
     displayName: {
-      minLength: 2,
-      maxLength: 50
+      minLength: FIELD_LIMITS.DISPLAY_NAME_MIN,
+      maxLength: FIELD_LIMITS.DISPLAY_NAME_MAX
     },
     bio: {
-      maxLength: 500
+      maxLength: FIELD_LIMITS.BIO_MAX
     }
   }
 } as const;

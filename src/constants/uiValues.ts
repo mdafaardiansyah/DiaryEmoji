@@ -3,6 +3,8 @@
  * for better maintainability and consistency
  */
 
+import { FIELD_LIMITS, NUMERIC_RANGES } from './validationConstants';
+
 // Component dimensions
 export const COMPONENT_SIZES = {
   // Avatar sizes
@@ -73,14 +75,14 @@ export const LAYOUT = {
   }
 } as const
 
-// Form validation limits
+// Form validation limits (using centralized constants)
 export const VALIDATION_LIMITS = {
-  PASSWORD_MIN_LENGTH: 6,
-  DISPLAY_NAME_MIN: 2,
-  DISPLAY_NAME_MAX: 50,
-  SESSION_TIMEOUT_DEFAULT: 30,
-  NOTIFICATION_LIMIT: 20,
-  UNREAD_COUNT_MAX: 99
+  PASSWORD_MIN_LENGTH: FIELD_LIMITS.PASSWORD_MIN,
+  DISPLAY_NAME_MIN: FIELD_LIMITS.DISPLAY_NAME_MIN,
+  DISPLAY_NAME_MAX: FIELD_LIMITS.DISPLAY_NAME_MAX,
+  SESSION_TIMEOUT_DEFAULT: NUMERIC_RANGES.SESSION_DEFAULT,
+  NOTIFICATION_LIMIT: NUMERIC_RANGES.NOTIFICATION_MAX,
+  UNREAD_COUNT_MAX: NUMERIC_RANGES.UNREAD_COUNT_MAX
 } as const
 
 // Loading and error states

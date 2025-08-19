@@ -27,6 +27,7 @@ describe('EmotionSelector Component', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockGetEmotionConfig.mockImplementation((emotion: string) => ({
+      emotion: emotion as any,
       label: emotion.charAt(0).toUpperCase() + emotion.slice(1),
       icon: `${emotion}-icon`,
       color: '#000000',

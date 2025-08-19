@@ -331,7 +331,7 @@ describe('useMoodData Hook', () => {
           await result.current.deleteMoodEntry(entryToDelete.id);
         });
 
-        expect(mockMoodEntryService.deleteMoodEntry).toHaveBeenCalledWith(entryToDelete.id, mockAuthContext.user.id);
+        expect(mockMoodEntryService.deleteMoodEntry).toHaveBeenCalledWith(entryToDelete.id);
         expect(result.current.moodEntries.find(e => e.id === entryToDelete.id)).toBeUndefined();
       });
 

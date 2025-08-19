@@ -1,29 +1,28 @@
-/**
- * Service Layer Index
- * Provides centralized exports for all service modules
- */
+// Services
+export { default as MoodEntryService } from './MoodEntryService'
+export { default as MediaService } from './MediaService'
+export { default as AuthService } from './AuthService'
 
-export { MoodEntryService } from './MoodEntryService'
-export type {
-  CreateMoodEntryData,
-  UpdateMoodEntryData,
-  MoodEntryFilters,
-  PaginationOptions,
-  MoodEntryStats
-} from './MoodEntryService'
-
-export { MediaService } from './MediaService'
+// Service-specific interfaces
 export type {
   UploadMediaOptions,
   MediaUploadResult,
   MediaValidationOptions
 } from './MediaService'
 
-export { AuthService } from './AuthService'
+// Re-export types from types directory
 export type {
-  SignUpData,
+  MoodEntry,
+  CreateMoodEntryData,
+  UpdateMoodEntryData,
+  MoodEntryStats,
+  MediaAttachment,
+  MediaType,
+  EmotionType,
   SignInData,
+  SignUpData,
   UpdateProfileData,
-  UpdatePasswordData,
-  AuthState
-} from './AuthService'
+  UserProfile,
+  MoodFilters as MoodEntryFilters,
+  PaginationOptions
+} from '../types'

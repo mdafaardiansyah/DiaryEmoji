@@ -4,16 +4,17 @@
  */
 
 import { VALIDATION_LIMITS } from '../constants/uiValues'
+import { VALIDATION_PATTERNS, FIELD_LIMITS, VALIDATION_ERRORS } from '../constants/validationConstants'
 
-// Email validation regex
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// Use centralized validation patterns
+const EMAIL_REGEX = VALIDATION_PATTERNS.EMAIL
 
-// Password strength validation
+// Password strength validation (using centralized patterns)
 const PASSWORD_STRENGTH_REGEX = {
-  hasUpperCase: /[A-Z]/,
-  hasLowerCase: /[a-z]/,
-  hasNumbers: /\d/,
-  hasSpecialChar: /[!@#$%^&*(),.?":{}|<>]/
+  hasUpperCase: VALIDATION_PATTERNS.PASSWORD_UPPERCASE,
+  hasLowerCase: VALIDATION_PATTERNS.PASSWORD_LOWERCASE,
+  hasNumbers: VALIDATION_PATTERNS.PASSWORD_NUMBERS,
+  hasSpecialChar: VALIDATION_PATTERNS.PASSWORD_SPECIAL
 }
 
 /**

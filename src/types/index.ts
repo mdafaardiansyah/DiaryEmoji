@@ -198,6 +198,17 @@ export interface WordCloudData {
   value: number;
 }
 
+// Mood entry statistics
+export interface MoodEntryStats {
+  totalEntries: number;
+  currentStreak: number;
+  longestStreak: number;
+  averageIntensity: number;
+  mostCommonEmotion: EmotionType | null;
+  entriesThisWeek: number;
+  entriesThisMonth: number;
+}
+
 // UI state interfaces
 export interface FilterOptions {
   dateRange: {

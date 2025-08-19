@@ -201,7 +201,7 @@ describe('Mood Entry Integration Tests', () => {
 
       // Verify mood entry creation with media URL
       await waitFor(() => {
-        const insertCall = mockSupabaseClient.from().insert;
+        const insertCall = mockSupabaseClient.from('mood_entries').insert;
         expect(insertCall).toHaveBeenCalledWith(
           expect.objectContaining({
             photo_url: 'https://example.com/test.jpg'

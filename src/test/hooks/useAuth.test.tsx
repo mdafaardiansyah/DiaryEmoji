@@ -3,6 +3,13 @@ import { useAuth } from '../../contexts/AuthContext';
 import { AuthProvider } from '../../contexts/AuthContext';
 import React from 'react';
 import type { User, Session } from '@supabase/supabase-js';
+import {
+  TEST_CREDENTIALS,
+  MOCK_AUTHENTICATED_USER,
+  MOCK_AUTHENTICATED_SESSION,
+  setupAuthenticatedTest,
+  setupUnauthenticatedTest
+} from '../utils/authTestConfig';
 
 // Mock the supabase client
 jest.mock('../../lib/supabase', () => ({
@@ -50,37 +57,9 @@ jest.mock('../../lib/supabase', () => ({
 // Get the mocked supabase client for use in tests
 const { supabase: mockSupabaseClient } = jest.requireMock('../../lib/supabase');
 
-// Mock user data
-const mockUser: User = {
-  id: 'test-user-id',
-  email: 'test@example.com',
-  created_at: '2023-01-01T00:00:00Z',
-  updated_at: '2023-01-01T00:00:00Z',
-  aud: 'authenticated',
-  role: 'authenticated',
-  email_confirmed_at: '2023-01-01T00:00:00Z',
-  phone_confirmed_at: null,
-  confirmation_sent_at: null,
-  recovery_sent_at: null,
-  email_change_sent_at: null,
-  new_email: null,
-  invited_at: null,
-  action_link: null,
-  phone: null,
-  app_metadata: {},
-  user_metadata: {},
-  identities: [],
-  factors: [],
-};
-
-const mockSession: Session = {
-  access_token: 'mock-access-token',
-  refresh_token: 'mock-refresh-token',
-  expires_in: 3600,
-  expires_at: Date.now() / 1000 + 3600,
-  token_type: 'bearer',
-  user: mockUser,
-};
+// Use pre-configured test data
+const mockUser = MOCK_AUTHENTICATED_USER;
+const mockSession = MOCK_AUTHENTICATED_SESSION;
 
 // Test wrapper
 const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -110,9 +89,10 @@ describe('useAuth Hook', () => {
       expect(result.current.loading).toBe(true);
     });
 
-    it('should load existing session on mount', async () => {
+    it('should load existing session on mount with test credentials', async () => {
+      const { user, session } = setupAuthenticatedTest();
       mockSupabaseClient.auth.getSession.mockResolvedValue({
-        data: { session: mockSession },
+        data: { session },
         error: null,
       });
 
@@ -122,8 +102,10 @@ describe('useAuth Hook', () => {
         expect(result.current.loading).toBe(false);
       });
 
-      expect(result.current.user).toEqual(mockUser);
-      expect(result.current.session).toEqual(mockSession);
+      expect(result.current.user).toEqual(user);
+      expect(result.current.session).toEqual(session);
+      expect(result.current.user?.email).toBe(TEST_CREDENTIALS.email);
+      expect(result.current.user?.email_confirmed_at).toBeTruthy(); // Email verification bypassed
     });
 
     it('should handle session loading error', async () => {
@@ -145,11 +127,12 @@ describe('useAuth Hook', () => {
   });
 
   describe('Sign In', () => {
-    it('should sign in with email and password', async () => {
+    it('should sign in with test credentials', async () => {
+      const { user, session, credentials } = setupAuthenticatedTest();
       mockSupabaseClient.auth.signInWithPassword.mockResolvedValue({
         data: {
-          user: mockUser,
-          session: mockSession,
+          user,
+          session,
         },
         error: null,
       });
@@ -161,15 +144,16 @@ describe('useAuth Hook', () => {
       });
 
       await act(async () => {
-        await result.current.signIn('test@example.com', 'password123');
+        await result.current.signIn(credentials.email, credentials.password);
       });
 
       expect(mockSupabaseClient.auth.signInWithPassword).toHaveBeenCalledWith({
-        email: 'test@example.com',
-        password: 'password123',
+        email: credentials.email,
+        password: credentials.password,
       });
-      expect(result.current.user).toEqual(mockUser);
-      expect(result.current.session).toEqual(mockSession);
+      expect(result.current.user).toEqual(user);
+      expect(result.current.session).toEqual(session);
+      expect(result.current.user?.email_confirmed_at).toBeTruthy(); // Email verification bypassed
     });
 
     it('should handle sign in error', async () => {

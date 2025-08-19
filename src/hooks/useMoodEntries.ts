@@ -6,24 +6,7 @@ import { withRetry, getConnectionStatus } from '../lib/supabase'
 import { AppError, ErrorType, parseError } from '../utils/errorHandling'
 import { format, subDays, differenceInDays, startOfDay, endOfDay } from 'date-fns'
 
-// Type definitions for CRUD operations
-interface CreateMoodEntryData {
-  emotion_type: string
-  emotion_intensity: number
-  notes?: string
-  media_attachments?: {
-    file_name: string
-    file_type: string
-    file_size: number
-    storage_path: string
-  }[]
-}
-
-interface UpdateMoodEntryData {
-  emotion_type?: string
-  emotion_intensity?: number
-  notes?: string
-}
+import { CreateMoodEntryData, UpdateMoodEntryData } from '../types/hooks'
 
 export function useMoodEntries() {
   const [entries, setEntries] = useState<MoodEntry[]>([])
@@ -135,8 +118,8 @@ export function useMoodEntries() {
 
       const newEntry = {
         user_id: user.id,
-        emotion_type: entryData.emotion_type,
-        emotion_intensity: entryData.emotion_intensity,
+        emotion: entryData.emotion,
+        intensity: entryData.intensity,
         notes: entryData.notes || '',
         created_at: new Date().toISOString(),
       }
@@ -161,11 +144,16 @@ export function useMoodEntries() {
       if (error) throw error
 
       // If there are media attachments, create them
-      if (entryData.media_attachments?.length && data) {
-        const mediaAttachments = entryData.media_attachments.map(attachment => ({
-          ...attachment,
+      const mediaFiles = []
+      if (entryData.photo) mediaFiles.push({ type: 'photo', file: entryData.photo })
+      if (entryData.voiceNote) mediaFiles.push({ type: 'voice', file: entryData.voiceNote })
+      
+      if (mediaFiles.length && data) {
+        const mediaAttachments = mediaFiles.map(media => ({
           entry_id: data.id,
           user_id: user.id,
+          type: media.type,
+          file_path: '', // This would be set after upload
         }))
 
         const { error: mediaError } = await withRetry(

@@ -4,6 +4,7 @@
 export * from './emotions'
 export * from './app'
 export * from './text'
+export * from './validationConstants'
 
 // Selective exports from ui and ui-values to avoid conflicts
 export { COLORS, DARK_COLORS, SPACING, BORDER_RADIUS, TYPOGRAPHY, BREAKPOINTS } from './ui'

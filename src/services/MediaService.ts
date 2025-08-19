@@ -5,7 +5,7 @@
 
 import { supabase } from '../lib/supabase'
 import { AppError, ErrorType, handleAsyncError } from '../utils/errorHandling'
-import type { MediaAttachment, MediaType } from '../types/media'
+import type { MediaAttachment, MediaType } from '../types'
 import { BaseService } from './BaseService'
 
 
@@ -35,7 +35,7 @@ class MediaService extends BaseService {
   private static instance: MediaService
 
   private constructor() {
-    super()
+    super('MediaService')
   }
 
   static getInstance(): MediaService {
@@ -52,34 +52,6 @@ class MediaService extends BaseService {
   }
 
   /**
-   * Validate media file before upload
-   */
-  validateMediaFile(
-    file: File,
-    options: MediaValidationOptions = {}
-  ): { isValid: boolean; error?: string } {
-    const validation = { ...this.DEFAULT_VALIDATION, ...options }
-
-    // Check file size
-    if (validation.maxSizeBytes && file.size > validation.maxSizeBytes) {
-      return {
-        isValid: false,
-        error: `File size exceeds ${Math.round(validation.maxSizeBytes / (1024 * 1024))}MB limit`
-      }
-    }
-
-    // Check file type
-    if (validation.allowedTypes && !validation.allowedTypes.includes(file.type)) {
-      return {
-        isValid: false,
-        error: `File type ${file.type} is not supported`
-      }
-    }
-
-    return { isValid: true }
-  }
-
-  /**
    * Upload media file to Supabase storage
    */
   async uploadMedia(
@@ -88,15 +60,15 @@ class MediaService extends BaseService {
   ): Promise<MediaUploadResult> {
     const { file, userId, moodEntryId, mediaType, signal } = options
 
-    this.validateRequired({ file, userId })
+    this.validateRequired({ file, userId }, 'uploadFile')
 
-    // Validate file
-    const validation = this.validateMediaFile(file, validationOptions)
+    // Validate file using BaseService method
+    const validation = this.validateFile(file, MediaService.DEFAULT_VALIDATION)
     if (!validation.isValid) {
       throw new AppError(
         validation.error || 'Invalid file',
         ErrorType.VALIDATION_ERROR,
-        undefined,
+        'INVALID_FILE',
         400,
         { fileName: file.name, fileType: file.type, fileSize: file.size }
       )
@@ -105,12 +77,8 @@ class MediaService extends BaseService {
     return await this.executeQuery(
       `upload_media_${userId}_${Date.now()}`,
       async () => {
-          // Generate unique file path
-          const timestamp = Date.now()
-          const randomString = Math.random().toString(36).substring(2, 15)
-          const fileExtension = file.name.split('.').pop() || ''
-          const fileName = `${timestamp}_${randomString}.${fileExtension}`
-          const filePath = `${userId}/${mediaType}/${fileName}`
+          // Generate unique file path using BaseService method
+          const filePath = this.generateFilePath(userId, mediaType, file.name)
 
           // Upload file to storage
           const { data: uploadData, error: uploadError } = await supabase.storage
@@ -126,7 +94,7 @@ class MediaService extends BaseService {
               ErrorType.STORAGE_ERROR,
               uploadError.name,
               undefined,
-              { originalError: uploadError, filePath, fileName }
+              { originalError: uploadError, filePath, fileName: file.name }
             )
           }
 
@@ -174,7 +142,18 @@ class MediaService extends BaseService {
             publicUrl: urlData.publicUrl
           }
         },
-      { cache: false, signal }
+      { 
+        cache: false, 
+        signal,
+        retryCount: 2,
+        retryDelay: 1000,
+        retryCondition: (error) => {
+          // Retry on network errors but not on validation or permission errors
+          return !error.message.includes('Invalid file') && 
+                 !error.message.includes('permission') &&
+                 !error.message.includes('unauthorized')
+        }
+      }
     )
   }
 
@@ -190,7 +169,7 @@ class MediaService extends BaseService {
   ): Promise<void> {
     const { signal } = options
 
-    this.validateRequired({ attachmentId, userId })
+    this.validateRequired({ attachmentId, userId }, 'deleteMediaAttachment')
 
     return await this.executeQuery(
       `delete_media_${attachmentId}`,
@@ -239,10 +218,13 @@ class MediaService extends BaseService {
               { originalError: dbError, attachmentId, userId }
             )
           }
-
-          return true
         },
-      { cache: false, signal }
+      { 
+        cache: false, 
+        signal,
+        retryCount: 1,
+        retryDelay: 500
+      }
     )
   }
 
@@ -260,7 +242,7 @@ class MediaService extends BaseService {
   ): Promise<string> {
     const { cache = true, cacheTTL = Math.min(expiresIn * 1000, 3600000), signal } = options
 
-    this.validateRequired({ filePath })
+    this.validateRequired({ filePath }, 'getFileUrl')
 
     const cacheKey = `signed_url_${filePath}_${expiresIn}`
     
@@ -300,7 +282,7 @@ class MediaService extends BaseService {
   ): Promise<MediaAttachment[]> {
     const { cache = true, cacheTTL = 300000, signal } = options // 5 min cache
 
-    this.validateRequired({ moodEntryId })
+    this.validateRequired({ moodEntryId }, 'getMediaAttachments')
 
     const cacheKey = `media_attachments_${moodEntryId}`
     
@@ -345,7 +327,7 @@ class MediaService extends BaseService {
   ): Promise<MediaAttachment> {
     const { signal } = options
 
-    this.validateRequired({ attachmentId, userId, updates })
+    this.validateRequired({ attachmentId, userId, updates }, 'updateMediaAttachment')
 
     return await this.executeQuery(
       `update_media_${attachmentId}`,
@@ -391,7 +373,7 @@ class MediaService extends BaseService {
   }> {
     const { cache = true, cacheTTL = 600000, signal } = options // 10 min cache
 
-    this.validateRequired({ userId })
+    this.validateRequired({ userId }, 'getStorageStats')
 
     const cacheKey = `storage_stats_${userId}`
     
@@ -453,7 +435,7 @@ class MediaService extends BaseService {
   ): Promise<{ deletedCount: number; freedBytes: number; errors: string[] }> {
     const { dryRun = false, signal } = options
 
-    this.validateRequired({ userId })
+    this.validateRequired({ userId }, 'cleanupOrphanedFiles')
 
     return await this.executeQuery(
       `cleanup_orphaned_${userId}_${Date.now()}`,

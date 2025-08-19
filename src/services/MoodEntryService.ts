@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase'
 import { BaseService } from './BaseService'
-import { AppError, ErrorType } from '../utils/errorHandling'
+import { AppError, ErrorType, parseError } from '../utils/errorHandling'
 import type {
   MoodEntry,
   CreateMoodEntryData,
@@ -17,7 +17,7 @@ class MoodEntryService extends BaseService {
   private static instance: MoodEntryService
 
   private constructor() {
-    super()
+    super('MoodEntryService')
   }
 
   static getInstance(): MoodEntryService {
@@ -85,7 +85,12 @@ class MoodEntryService extends BaseService {
           totalCount: count || 0
         }
       },
-      { useCache: cache, cacheKey }
+      { 
+        useCache: cache, 
+        cacheKey,
+        retryCount: 2,
+        retryDelay: 500
+      }
     )
   }
 
@@ -93,19 +98,25 @@ class MoodEntryService extends BaseService {
    * Create a new mood entry
    */
   async createMoodEntry(
+    userId: string,
     data: CreateMoodEntryData,
     options: {
       signal?: AbortSignal
     } = {}
   ): Promise<MoodEntry> {
-    this.validateRequired({ userId: data.user_id, emotion: data.emotion, intensity: data.intensity }, 'createMoodEntry')
+    this.validateRequired({ userId, emotion: data.emotion, intensity: data.intensity }, 'createMoodEntry')
 
     return this.executeQuery(
       'createMoodEntry',
       async () => {
+        const entryData = {
+          ...data,
+          user_id: userId
+        }
+
         const { data: entry, error } = await supabase
           .from('mood_entries')
-          .insert(data)
+          .insert(entryData)
           .select()
           .single()
 
@@ -115,11 +126,19 @@ class MoodEntryService extends BaseService {
             ErrorType.DATABASE_ERROR,
             error.code,
             undefined,
-            { originalError: error, data }
+            { originalError: error, data: entryData }
           )
         }
 
+        // Invalidate related cache entries
+        this.invalidateCachePattern(`mood_entries_${userId}_`)
+        this.invalidateCachePattern(`mood_stats_${userId}_`)
+
         return entry
+      },
+      {
+        retryCount: 1,
+        retryDelay: 300
       }
     )
   }
@@ -128,35 +147,49 @@ class MoodEntryService extends BaseService {
    * Update an existing mood entry
    */
   async updateMoodEntry(
-    data: UpdateMoodEntryData,
-    options: {
-      signal?: AbortSignal
-    } = {}
+    entryId: string,
+    data: Omit<UpdateMoodEntryData, 'id'>
   ): Promise<MoodEntry> {
-    const { id, ...updateData } = data
-    this.validateRequired({ id }, 'updateMoodEntry')
+    this.validateRequired({ entryId, data }, 'updateMoodEntry')
 
     return this.executeQuery(
       'updateMoodEntry',
       async () => {
-        const { data: entry, error } = await supabase
+        const updateData = {
+          ...data,
+          updated_at: new Date().toISOString()
+        }
+
+        const { data: result, error } = await supabase
           .from('mood_entries')
           .update(updateData)
-          .eq('id', id)
+          .eq('id', entryId)
           .select()
           .single()
 
         if (error) {
+          throw parseError(error)
+        }
+
+        if (!result) {
           throw new AppError(
-            `Failed to update mood entry: ${error.message}`,
-            ErrorType.DATABASE_ERROR,
-            error.code,
-            undefined,
-            { originalError: error, id, updateData }
+            'Mood entry not found or update failed',
+            ErrorType.NOT_FOUND,
+            'UPDATE_FAILED',
+            404
           )
         }
 
-        return entry
+        // Invalidate related cache entries
+        this.invalidateCachePattern(`mood_entries_${result.user_id}_`)
+        this.invalidateCachePattern(`mood_stats_${result.user_id}_`)
+        this.clearCacheEntry(`mood_entry_${entryId}`)
+
+        return result
+      },
+      {
+        retryCount: 1,
+        retryDelay: 300
       }
     )
   }
@@ -164,35 +197,38 @@ class MoodEntryService extends BaseService {
   /**
    * Delete a mood entry
    */
-  async deleteMoodEntry(
-    entryId: string,
-    userId: string,
-    options: {
-      signal?: AbortSignal
-    } = {}
-  ): Promise<void> {
-    this.validateRequired({ entryId, userId }, 'deleteMoodEntry')
+  async deleteMoodEntry(entryId: string): Promise<void> {
+    this.validateRequired({ entryId }, 'deleteMoodEntry')
 
-    await this.executeQuery(
+    return this.executeQuery(
       'deleteMoodEntry',
       async () => {
+        // First get the entry to know which user's cache to invalidate
+        const { data: entry } = await supabase
+          .from('mood_entries')
+          .select('user_id')
+          .eq('id', entryId)
+          .single()
+
         const { error } = await supabase
           .from('mood_entries')
           .delete()
           .eq('id', entryId)
-          .eq('user_id', userId)
 
         if (error) {
-          throw new AppError(
-            `Failed to delete mood entry: ${error.message}`,
-            ErrorType.DATABASE_ERROR,
-            error.code,
-            undefined,
-            { originalError: error, entryId, userId }
-          )
+          throw parseError(error)
         }
 
-        return true
+        // Invalidate related cache entries
+        if (entry?.user_id) {
+          this.invalidateCachePattern(`mood_entries_${entry.user_id}_`)
+          this.invalidateCachePattern(`mood_stats_${entry.user_id}_`)
+        }
+        this.clearCacheEntry(`mood_entry_${entryId}`)
+      },
+      {
+        retryCount: 1,
+        retryDelay: 300
       }
     )
   }
@@ -320,9 +356,10 @@ class MoodEntryService extends BaseService {
         if (entriesError) {
           throw new AppError(
             `Failed to search mood entries: ${entriesError.message}`,
-            'SUPABASE_ERROR',
-            500,
-            { query, userId, limit, offset }
+            ErrorType.DATABASE_ERROR,
+            entriesError.code,
+            undefined,
+            { originalError: entriesError, query, userId, limit, offset }
           )
         }
 
@@ -347,7 +384,7 @@ class MoodEntryService extends BaseService {
     } = {}
   ): Promise<MediaAttachment[]> {
     this.validateRequired({ entryId }, 'getMediaAttachments')
-    const { cache = true } = options
+    const { cache = true, cacheTTL, signal } = options
 
     return this.executeQuery(
       'getMediaAttachments',
@@ -370,7 +407,14 @@ class MoodEntryService extends BaseService {
 
         return data || []
       },
-      { useCache: cache, cacheKey: `media_attachments_${entryId}` }
+      { 
+        useCache: cache, 
+        cacheKey: `media_attachments_${entryId}`, 
+        cacheTTL, 
+        signal,
+        retryCount: 2,
+        retryDelay: 500
+      }
     )
   }
 

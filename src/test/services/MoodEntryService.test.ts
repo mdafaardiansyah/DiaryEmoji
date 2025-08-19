@@ -234,7 +234,7 @@ describe('MoodEntryService', () => {
     });
   });
 
-  describe('getMoodEntryById', () => {
+  describe('getMoodEntry', () => {
     it('should fetch entry by id successfully', async () => {
       const mockEntry = createMoodEntry({ id: 'test-id' });
 
@@ -266,7 +266,7 @@ describe('MoodEntryService', () => {
         then: jest.fn()
       });
 
-      const result = await MoodEntryService.getMoodEntryById('test-id');
+      const result = await MoodEntryService.getInstance().getMoodEntry('test-id', 'user-123');
 
       expect(result).toEqual(mockEntry);
       expect(mockSupabase.from).toHaveBeenCalledWith('mood_entries');
@@ -301,7 +301,7 @@ describe('MoodEntryService', () => {
         then: jest.fn()
       });
 
-      const result = await MoodEntryService.getMoodEntryById('non-existent-id');
+      const result = await MoodEntryService.getInstance().getMoodEntry('non-existent-id', 'user-123');
 
       expect(result).toBeNull();
     });
@@ -336,17 +336,17 @@ describe('MoodEntryService', () => {
         then: jest.fn()
       });
 
-      await expect(MoodEntryService.getMoodEntryById('test-id')).rejects.toThrow(
+      await expect(MoodEntryService.getInstance().getMoodEntry('test-id', 'user-123')).rejects.toThrow(
         'Database error'
       );
     });
 
     it('should validate id parameter', async () => {
-      await expect(MoodEntryService.getMoodEntryById('')).rejects.toThrow(
+      await expect(MoodEntryService.getInstance().getMoodEntry('', 'user-123')).rejects.toThrow(
         'Entry ID is required'
       );
 
-      await expect(MoodEntryService.getMoodEntryById(null as any)).rejects.toThrow(
+      await expect(MoodEntryService.getInstance().getMoodEntry(null as any, 'user-123')).rejects.toThrow(
         'Entry ID is required'
       );
     });
@@ -359,7 +359,6 @@ describe('MoodEntryService', () => {
         intensity: 8,
         notes: 'Great day!',
         tags: ['work', 'success'],
-        user_id: 'user-123',
       };
 
       const createdEntry = createMoodEntry(entryData);
@@ -392,7 +391,7 @@ describe('MoodEntryService', () => {
         then: jest.fn()
       });
 
-      const result = await MoodEntryService.getInstance().createMoodEntry(entryData);
+      const result = await MoodEntryService.getInstance().createMoodEntry('test-user-id', entryData);
 
       expect(result).toEqual(createdEntry);
       expect(mockSupabase.from).toHaveBeenCalledWith('mood_entries');
@@ -404,17 +403,16 @@ describe('MoodEntryService', () => {
         notes: 'Some notes',
       } as CreateMoodEntryData;
 
-      await expect(MoodEntryService.getInstance().createMoodEntry(invalidData)).rejects.toThrow();
+      await expect(MoodEntryService.getInstance().createMoodEntry('test-user-id', invalidData)).rejects.toThrow();
     });
 
     it('should validate emotion type', async () => {
       const invalidData: CreateMoodEntryData = {
         emotion: 'invalid-emotion' as any,
         intensity: 5,
-        user_id: 'user-123',
       };
 
-      await expect(MoodEntryService.getInstance().createMoodEntry(invalidData)).rejects.toThrow(
+      await expect(MoodEntryService.getInstance().createMoodEntry('test-user-id', invalidData)).rejects.toThrow(
         'Invalid emotion type'
       );
     });
@@ -423,10 +421,9 @@ describe('MoodEntryService', () => {
       const invalidData: CreateMoodEntryData = {
         emotion: 'happy',
         intensity: 11 as any, // Invalid range
-        user_id: 'user-123',
       };
 
-      await expect(MoodEntryService.getInstance().createMoodEntry(invalidData)).rejects.toThrow(
+      await expect(MoodEntryService.getInstance().createMoodEntry('test-user-id', invalidData)).rejects.toThrow(
         'Intensity must be between 1 and 10'
       );
     });
@@ -435,7 +432,6 @@ describe('MoodEntryService', () => {
       const entryData: CreateMoodEntryData = {
         emotion: 'happy',
         intensity: 8,
-        user_id: 'user-123',
       };
 
       const constraintError = {
@@ -471,7 +467,7 @@ describe('MoodEntryService', () => {
         then: jest.fn()
       });
 
-      await expect(MoodEntryService.getInstance().createMoodEntry(entryData)).rejects.toThrow(
+      await expect(MoodEntryService.getInstance().createMoodEntry('test-user-id', entryData)).rejects.toThrow(
         'Duplicate entry'
       );
     });
@@ -481,7 +477,6 @@ describe('MoodEntryService', () => {
         emotion: 'happy',
         intensity: 8,
         notes: '<script>alert("xss")</script>Normal text',
-        user_id: 'user-123',
       };
 
       const sanitizedEntry = createMoodEntry({
@@ -517,7 +512,7 @@ describe('MoodEntryService', () => {
         then: jest.fn()
       });
 
-      const result = await MoodEntryService.getInstance().createMoodEntry(entryData);
+      const result = await MoodEntryService.getInstance().createMoodEntry('test-user-id', entryData);
 
       expect(result.notes).not.toContain('<script>');
     });
@@ -525,8 +520,7 @@ describe('MoodEntryService', () => {
 
   describe('updateMoodEntry', () => {
     it('should update entry successfully', async () => {
-      const updateData: UpdateMoodEntryData = {
-        id: 'test-id',
+      const updateData = {
         emotion: 'excited',
         intensity: 9,
         notes: 'Updated notes',
@@ -564,15 +558,14 @@ describe('MoodEntryService', () => {
         then: jest.fn()
       });
 
-      const result = await MoodEntryService.getInstance().updateMoodEntry({ id: 'test-id', ...updateData });
+      const result = await MoodEntryService.getInstance().updateMoodEntry('test-id', updateData);
 
       expect(result).toEqual(updatedEntry);
       expect(mockSupabase.from).toHaveBeenCalledWith('mood_entries');
     });
 
     it('should handle partial updates', async () => {
-      const updateData: UpdateMoodEntryData = {
-        id: 'test-id',
+      const updateData = {
         intensity: 7, // Only updating intensity
       };
 
@@ -609,15 +602,14 @@ describe('MoodEntryService', () => {
         then: jest.fn()
       });
 
-      const result = await MoodEntryService.getInstance().updateMoodEntry({ id: 'test-id', ...updateData });
+      const result = await MoodEntryService.getInstance().updateMoodEntry('test-id', updateData);
 
       expect(result.intensity).toBe(7);
       expect(result.emotion).toBe(originalEntry.emotion); // Unchanged
     });
 
     it('should throw error when entry not found', async () => {
-      const updateData: UpdateMoodEntryData = {
-        id: 'non-existent-id',
+      const updateData = {
         intensity: 7,
       };
 
@@ -652,24 +644,22 @@ describe('MoodEntryService', () => {
       });
 
       await expect(
-        MoodEntryService.getInstance().updateMoodEntry({ id: 'non-existent-id', ...updateData })
+        MoodEntryService.getInstance().updateMoodEntry('non-existent-id', updateData)
       ).rejects.toThrow('Entry not found');
     });
 
     it('should validate update data', async () => {
       const invalidData = {
-        id: 'test-id',
         intensity: 15 as any, // Invalid range - cast to bypass type checking for test
-      } as UpdateMoodEntryData;
+      };
 
       await expect(
-        MoodEntryService.getInstance().updateMoodEntry({ id: 'test-id', ...invalidData })
+        MoodEntryService.getInstance().updateMoodEntry('test-id', invalidData)
       ).rejects.toThrow('Intensity must be between 1 and 10');
     });
 
     it('should prevent updating immutable fields', async () => {
       const updateData = {
-        id: 'new-id', // Should not be updatable
         created_at: new Date().toISOString(), // Should not be updatable
         intensity: 7,
       } as any;
@@ -706,7 +696,7 @@ describe('MoodEntryService', () => {
         then: jest.fn()
       });
 
-      const result = await MoodEntryService.getInstance().updateMoodEntry({ id: 'test-id', ...updateData });
+      const result = await MoodEntryService.getInstance().updateMoodEntry('test-id', updateData);
 
       expect(result.id).toBe('test-id'); // Original ID preserved
     });
@@ -739,7 +729,7 @@ describe('MoodEntryService', () => {
         then: jest.fn()
       });
 
-      await expect(MoodEntryService.getInstance().deleteMoodEntry('test-id', 'user-123')).resolves.not.toThrow();
+      await expect(MoodEntryService.getInstance().deleteMoodEntry('test-id')).resolves.not.toThrow();
       expect(mockSupabase.from).toHaveBeenCalledWith('mood_entries');
     });
 
@@ -770,13 +760,13 @@ describe('MoodEntryService', () => {
         then: jest.fn()
       });
 
-      await expect(MoodEntryService.getInstance().deleteMoodEntry('test-id', 'user-123')).rejects.toThrow(
+      await expect(MoodEntryService.getInstance().deleteMoodEntry('test-id')).rejects.toThrow(
         'Deletion failed'
       );
     });
 
     it('should validate id parameter', async () => {
-      await expect(MoodEntryService.getInstance().deleteMoodEntry('', 'user-123')).rejects.toThrow(
+      await expect(MoodEntryService.getInstance().deleteMoodEntry('')).rejects.toThrow(
         'Entry ID is required'
       );
     });
@@ -812,7 +802,7 @@ describe('MoodEntryService', () => {
         then: jest.fn()
       });
 
-      await expect(MoodEntryService.getInstance().deleteMoodEntry('test-id', 'user-123')).rejects.toThrow(
+      await expect(MoodEntryService.getInstance().deleteMoodEntry('test-id')).rejects.toThrow(
         'Cannot delete entry with associated media'
       );
     });
@@ -973,7 +963,6 @@ describe('MoodEntryService', () => {
         emotion: 'happy',
         intensity: 8,
         notes: 'Test concurrent entry',
-        user_id: 'user-123',
       };
 
       mockSupabase.from.mockReturnValue({
@@ -1006,7 +995,7 @@ describe('MoodEntryService', () => {
 
       // Simulate concurrent creates
       const promises = Array(5).fill(null).map(() => 
-        MoodEntryService.getInstance().createMoodEntry(entryData)
+        MoodEntryService.getInstance().createMoodEntry('test-user-id', entryData)
       );
 
       const results = await Promise.all(promises);

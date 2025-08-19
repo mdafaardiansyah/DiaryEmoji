@@ -11,7 +11,7 @@ class AuthService extends BaseService {
   private static instance: AuthService
 
   private constructor() {
-    super()
+    super('AuthService')
   }
 
   static getInstance(): AuthService {
@@ -43,17 +43,25 @@ class AuthService extends BaseService {
         if (error) {
           throw new AppError(
             `Sign in failed: ${error.message}`,
-            ErrorType.AUTHENTICATION_ERROR,
+            ErrorType.AUTHENTICATION,
+            error.code,
             error.status || 500,
-            undefined,
             { email: data.email }
           )
         }
+
+        // Clear any cached user data to ensure fresh data after login
+        this.invalidateCachePattern('user_profile_')
+        this.invalidateCachePattern('current_session')
 
         return {
           user: authData.user,
           session: authData.session
         }
+      },
+      {
+        retryCount: 1,
+        retryDelay: 500
       }
     )
   }
@@ -76,19 +84,20 @@ class AuthService extends BaseService {
           email: data.email,
           password: data.password,
           options: {
-            data: {
-              first_name: data.firstName,
-              last_name: data.lastName
+              data: {
+                user_metadata: {
+                  display_name: data.displayName
+                }
+              }
             }
-          }
         })
 
         if (error) {
           throw new AppError(
             `Sign up failed: ${error.message}`,
-            ErrorType.AUTHENTICATION_ERROR,
+            ErrorType.AUTHENTICATION,
+            error.code,
             error.status || 500,
-            undefined,
             { email: data.email }
           )
         }
@@ -97,6 +106,10 @@ class AuthService extends BaseService {
           user: authData.user,
           session: authData.session
         }
+      },
+      {
+        retryCount: 1,
+        retryDelay: 500
       }
     )
   }
@@ -117,10 +130,18 @@ class AuthService extends BaseService {
         if (error) {
           throw new AppError(
             `Sign out failed: ${error.message}`,
-            ErrorType.AUTHENTICATION_ERROR,
+            ErrorType.AUTHENTICATION,
+            error.code,
             error.status || 500
           )
         }
+
+        // Clear all cached data on sign out
+        this.clearCache()
+      },
+      {
+        retryCount: 1,
+        retryDelay: 300
       }
     )
   }
@@ -141,7 +162,8 @@ class AuthService extends BaseService {
         if (error) {
           throw new AppError(
             `Failed to get current session: ${error.message}`,
-            ErrorType.AUTHENTICATION_ERROR,
+            ErrorType.AUTHENTICATION,
+            error.code,
             error.status || 500
           )
         }
@@ -150,6 +172,13 @@ class AuthService extends BaseService {
           user: data.session?.user || null,
           session: data.session
         }
+      },
+      {
+        useCache: true,
+        cacheKey: 'current_session',
+        cacheTTL: 60 * 1000, // 1 minute
+        retryCount: 2,
+        retryDelay: 300
       }
     )
   }
@@ -192,7 +221,13 @@ class AuthService extends BaseService {
 
         return data
       },
-      { useCache: cache, cacheKey: `user_profile_${userId}` }
+      {
+        useCache: cache,
+        cacheKey: `user_profile_${userId}`,
+        cacheTTL: 5 * 60 * 1000, // 5 minutes
+        retryCount: 2,
+        retryDelay: 500
+      }
     )
   }
 
@@ -259,9 +294,8 @@ class AuthService extends BaseService {
       'updateUserProfile',
       async () => {
         const updateData: any = {}
-        if (updates.firstName !== undefined) updateData.first_name = updates.firstName
-        if (updates.lastName !== undefined) updateData.last_name = updates.lastName
-        if (updates.avatar !== undefined) updateData.avatar_url = updates.avatar
+        if (updates.display_name !== undefined) updateData.display_name = updates.display_name
+        if (updates.avatar_url !== undefined) updateData.avatar_url = updates.avatar_url
         if (updates.bio !== undefined) updateData.bio = updates.bio
 
         const { data, error } = await supabase
@@ -307,7 +341,8 @@ class AuthService extends BaseService {
         if (error) {
           throw new AppError(
             `Failed to update password: ${error.message}`,
-            ErrorType.AUTHENTICATION_ERROR,
+            ErrorType.AUTHENTICATION,
+            error.code,
             error.status || 500
           )
         }
@@ -334,9 +369,9 @@ class AuthService extends BaseService {
         if (error) {
           throw new AppError(
             `Failed to send password reset email: ${error.message}`,
-            ErrorType.AUTHENTICATION_ERROR,
+            ErrorType.AUTHENTICATION,
+            error.code,
             error.status || 500,
-            undefined,
             { email }
           )
         }
@@ -409,7 +444,8 @@ class AuthService extends BaseService {
         if (error) {
           throw new AppError(
             `Failed to refresh session: ${error.message}`,
-            ErrorType.AUTHENTICATION_ERROR,
+            ErrorType.AUTHENTICATION,
+            error.code,
             error.status || 500
           )
         }

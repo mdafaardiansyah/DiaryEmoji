@@ -165,8 +165,8 @@ const NewEntry = React.memo(() => {
 
       // Create the mood entry
       const newEntry = await createEntry({
-        emotion_type: formData.emotion,
-        emotion_intensity: formData.intensity,
+        emotion: formData.emotion,
+        intensity: formData.intensity,
         notes: formData.notes
       })
 

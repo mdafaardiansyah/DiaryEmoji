@@ -301,7 +301,7 @@ describe('Validation Utilities', () => {
           confirmPassword: 'NewPass123!'
         }
 
-        const result = validateSchema(validData, commonSchemas.password)
+        const result = validateSchema(validData, { password: commonSchemas.password })
         expect(result.isValid).toBe(true)
       })
 
@@ -312,9 +312,9 @@ describe('Validation Utilities', () => {
           confirmPassword: 'weak'
         }
 
-        const result = validateSchema(weakData, commonSchemas.password)
+        const result = validateSchema(weakData, { password: commonSchemas.password })
         expect(result.isValid).toBe(false)
-        expect(result.errors.newPassword).toContain('Must be at least 8 characters long')
+        expect(result.errors.password).toBe('Must be at least 8 characters long')
       })
 
       it('should check password confirmation', () => {
@@ -324,7 +324,20 @@ describe('Validation Utilities', () => {
           confirmPassword: 'DifferentPass123!'
         }
 
-        const result = validateSchema(mismatchData, commonSchemas.password)
+        const passwordSchema = {
+          currentPassword: commonSchemas.password,
+          newPassword: commonSchemas.password,
+          confirmPassword: {
+            required: true,
+            custom: (value: string, data: any) => {
+              if (data && value !== data.newPassword) {
+                return 'Passwords do not match'
+              }
+              return null
+            }
+          }
+        }
+        const result = validateSchema(mismatchData, passwordSchema)
         expect(result.isValid).toBe(false)
         expect(result.errors.confirmPassword).toBe('Passwords do not match')
       })

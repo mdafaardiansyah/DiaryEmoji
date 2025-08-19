@@ -8,7 +8,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { MoodProvider } from '../../contexts/MoodContext';
 import { AuthProvider } from '../../contexts/AuthContext';
 import { createMockSupabaseClient } from '../mocks/supabase';
-import { createMockMoodEntry, createMockUser } from '../utils/testUtils';
+import { createMockMoodEntry, createMockUser } from '../utils/testFactories';
 import { EmotionType } from '../../types';
 import Home from '../../pages/Home';
 import NewEntry from '../../pages/NewEntry';
@@ -108,7 +108,7 @@ describe('Performance Tests', () => {
       expect(renderTime).toBeLessThan(1000);
       
       // Verify pagination is working (only first 50 entries loaded)
-      expect(mockSupabaseClient.from().select().eq().order().range).toHaveBeenCalledWith(0, 49);
+      expect(mockSupabaseClient.from('mood_entries').select().eq().order().range).toHaveBeenCalledWith(0, 49);
     });
 
     it('should handle rapid data updates without performance degradation', async () => {

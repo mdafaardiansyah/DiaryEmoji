@@ -9,6 +9,7 @@ import { getEmotionConfig } from '../constants/emotions'
 import { format, startOfDay, endOfDay, isWithinInterval } from 'date-fns'
 import 'react-calendar/dist/Calendar.css'
 import MoodEntryModal from '../components/features/MoodEntryModal'
+import { INTENSITY_RANGE } from '../constants/validationConstants'
 
 type ViewMode = 'timeline' | 'calendar'
 type Value = Date | null
@@ -25,7 +26,7 @@ const History: React.FC = React.memo(() => {
   const [filters, setFilters] = useState<FilterOptions>({
     emotions: [],
     dateRange: { start: null, end: null },
-    intensityRange: { min: 1, max: 10 }
+    intensityRange: INTENSITY_RANGE
   })
 
   const [isModalOpen, setIsModalOpen] = useState(false)

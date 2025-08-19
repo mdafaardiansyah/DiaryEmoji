@@ -8,7 +8,8 @@ import { handleError, useLoadingState, chartDataTransforms } from '../utils'
 import { moodDataTransforms } from '../lib/utils'
 import { AppError, ErrorType } from '../utils/errorHandling'
 import { MoodEntry, EmotionType } from '../types'
-import MoodEntryService, { CreateMoodEntryData, UpdateMoodEntryData } from '../services'
+import { MoodEntryService, CreateMoodEntryData, UpdateMoodEntryData } from '../services'
+import { INTENSITY_RANGE } from '../constants/validationConstants'
 
 interface MoodStats {
   totalEntries: number
@@ -85,7 +86,7 @@ export const useMoodData = () => {
     emotion: null,
     dateRange: { start: null, end: null },
     tags: [],
-    intensityRange: { min: 1, max: 10 }
+    intensityRange: INTENSITY_RANGE
   })
   
   const { isLoading: loadingEntries, setIsLoading: setLoadingEntries } = useLoadingState()
@@ -477,11 +478,10 @@ export const useMoodData = () => {
         const { emotion, dateRange, tags, intensityRange, ...otherFilters } = options.filters
         
         // Map hook filter properties to service filter properties
-        if (dateRange?.start) serviceFilters.startDate = dateRange.start
-        if (dateRange?.end) serviceFilters.endDate = dateRange.end
-        if (emotion) serviceFilters.emotions = [emotion]
+        if (dateRange) serviceFilters.dateRange = dateRange
+        if (emotion) serviceFilters.emotions = [emotion as EmotionType]
         if (tags) serviceFilters.tags = tags
-        if (intensityRange) serviceFilters.intensityRange = [intensityRange.min, intensityRange.max]
+        if (intensityRange) serviceFilters.intensityRange = intensityRange
         
         // Copy any other filters directly
         Object.assign(serviceFilters, otherFilters)
@@ -489,12 +489,12 @@ export const useMoodData = () => {
       
       const result = await MoodEntryService.getInstance().getMoodEntries(
         user.id,
-        serviceFilters,
         {
           limit: options.limit || 50,
-          page: options.page || 1,
-          orderBy: options.orderBy || 'created_at',
-          orderDirection: options.orderDirection || 'desc'
+          offset: ((options.page || 1) - 1) * (options.limit || 50),
+          startDate: serviceFilters.dateRange?.start,
+          endDate: serviceFilters.dateRange?.end,
+          emotions: serviceFilters.emotions as EmotionType[]
         }
       )
 
@@ -540,12 +540,11 @@ export const useMoodData = () => {
     try {
       setCreatingEntry(true)
       
-      const entry = await MoodEntryService.getInstance().createMoodEntry({
+      const entry = await MoodEntryService.getInstance().createMoodEntry(user.id, {
         emotion: data.emotion,
         intensity: data.intensity,
         notes: data.notes,
-        tags: data.tags,
-        user_id: user.id
+        tags: data.tags
       })
 
       setMoodEntries(prev => [entry, ...prev])
@@ -578,13 +577,11 @@ export const useMoodData = () => {
     try {
       setUpdatingEntry(true)
       
-      const entry = await MoodEntryService.getInstance().updateMoodEntry({
-        id: data.id,
+      const entry = await MoodEntryService.getInstance().updateMoodEntry(data.id, {
         emotion: data.emotion,
         intensity: data.intensity,
         notes: data.notes,
-        tags: data.tags,
-        user_id: user.id
+        tags: data.tags
       })
 
       setMoodEntries(prev => prev.map(e => e.id === data.id ? entry : e))
@@ -621,7 +618,7 @@ export const useMoodData = () => {
     try {
       setDeletingEntry(true)
       
-      await MoodEntryService.getInstance().deleteMoodEntry(entryId, user.id)
+      await MoodEntryService.getInstance().deleteMoodEntry(entryId)
 
       setMoodEntries(prev => prev.filter(e => e.id !== entryId))
       
@@ -652,7 +649,7 @@ export const useMoodData = () => {
     if (!user) return null
 
     try {
-      return await MoodEntryService.getInstance().getMoodEntryById(entryId)
+      return await MoodEntryService.getInstance().getMoodEntry(entryId, user.id)
     } catch (error) {
       handleError(error, {
         customMessage: 'Failed to get mood entry',
@@ -673,10 +670,10 @@ export const useMoodData = () => {
     if (!user || !query.trim()) return []
 
     try {
-      return await MoodEntryService.getInstance().searchMoodEntries(query, {
-        limit: 50,
-        orderBy: [{ column: 'created_at', ascending: false }]
+      const result = await MoodEntryService.getInstance().searchMoodEntries(user.id, query, {
+        limit: 50
       })
+      return result.entries
     } catch (error) {
       handleError(error, {
         customMessage: 'Failed to search mood entries',
@@ -742,7 +739,7 @@ export const useMoodData = () => {
       emotion: null,
       dateRange: { start: null, end: null },
       tags: [],
-      intensityRange: { min: 1, max: 10 }
+      intensityRange: INTENSITY_RANGE
     })
   }, [])
 

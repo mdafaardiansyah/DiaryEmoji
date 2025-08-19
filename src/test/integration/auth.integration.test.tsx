@@ -14,7 +14,13 @@ const mockSupabaseClient = {
     signInWithOAuth: jest.fn(),
     signUp: jest.fn(),
     signOut: jest.fn(),
-    onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } }))
+    onAuthStateChange: jest.fn().mockImplementation((callback: any) => {
+      (mockSupabaseClient.auth.onAuthStateChange as any).callback = callback;
+      return {
+        data: { subscription: { unsubscribe: jest.fn() } },
+        subscription: { unsubscribe: jest.fn() }
+      };
+    })
   },
   from: jest.fn(() => ({
     select: jest.fn().mockReturnThis(),
@@ -397,7 +403,8 @@ describe('Authentication Integration Tests', () => {
       mockSupabaseClient.auth.onAuthStateChange.mockImplementation((callback) => {
         authStateCallback = callback;
         return {
-          data: { subscription: { unsubscribe: jest.fn() } }
+          data: { subscription: { unsubscribe: jest.fn() } },
+          subscription: { unsubscribe: jest.fn() }
         };
       });
 
@@ -437,7 +444,8 @@ describe('Authentication Integration Tests', () => {
       mockSupabaseClient.auth.onAuthStateChange.mockImplementation((callback) => {
         authStateCallback = callback;
         return {
-          data: { subscription: { unsubscribe: jest.fn() } }
+          data: { subscription: { unsubscribe: jest.fn() } },
+          subscription: { unsubscribe: jest.fn() }
         };
       });
 

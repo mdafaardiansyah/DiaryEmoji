@@ -124,7 +124,7 @@ describe('SearchInput', () => {
       render(<SearchInput value="" onChange={onChange} />)
       
       const searchInput = screen.getByRole('searchbox')
-      await user.type(searchInput, 'rapid typing test', { delay: 10 })
+      await user.type(searchInput, 'rapid typing test')
       
       expect(onChange).toHaveBeenCalledTimes(18) // length of 'rapid typing test'
     })

@@ -2,6 +2,13 @@
  * Form validation utilities for consistent validation across the application
  */
 
+import {
+  FIELD_LIMITS,
+  VALIDATION_PATTERNS,
+  PASSWORD_REQUIREMENTS,
+  INTENSITY_RANGE
+} from '../constants/validationConstants'
+
 /**
  * Validation result interface
  */
@@ -222,109 +229,57 @@ export const validateSchema = (data: Record<string, any>, schema: ValidationSche
 }
 
 /**
- * Common validation schemas
+ * Common validation schemas (using centralized constants)
  */
 export const commonSchemas = {
-  /**
-   * User profile validation schema
-   */
+  displayName: {
+    required: true,
+    minLength: FIELD_LIMITS.DISPLAY_NAME_MIN,
+    maxLength: FIELD_LIMITS.DISPLAY_NAME_MAX,
+    pattern: /^[a-zA-Z0-9\s._-]+$/
+  } as ValidationRule,
+  email: {
+    required: true,
+    email: true,
+    maxLength: FIELD_LIMITS.EMAIL_MAX
+  } as ValidationRule,
+  bio: {
+    maxLength: FIELD_LIMITS.BIO_MAX
+  } as ValidationRule,
+  notes: {
+    maxLength: FIELD_LIMITS.NOTES_MAX
+  } as ValidationRule,
+  tags: {
+    minLength: FIELD_LIMITS.TAG_MIN
+  } as ValidationRule,
+  password: {
+    required: true,
+    minLength: PASSWORD_REQUIREMENTS.minLength,
+    pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>])[A-Za-z\d!@#$%^&*(),.?":{}|<>]/
+  } as ValidationRule,
   userProfile: {
     displayName: {
       required: true,
-      minLength: 2,
-      maxLength: 50,
+      minLength: FIELD_LIMITS.DISPLAY_NAME_MIN,
+      maxLength: FIELD_LIMITS.DISPLAY_NAME_MAX,
       pattern: /^[a-zA-Z0-9\s._-]+$/
-    },
+    } as ValidationRule,
     email: {
       required: true,
       email: true,
-      maxLength: 255
-    },
+      maxLength: FIELD_LIMITS.EMAIL_MAX
+    } as ValidationRule,
     bio: {
-      maxLength: 500
-    }
+      maxLength: FIELD_LIMITS.BIO_MAX
+    } as ValidationRule
   } as ValidationSchema,
-
-  /**
-   * Password validation schema
-   */
-  password: {
-    currentPassword: {
-      required: true,
-      minLength: 1
-    },
-    newPassword: {
-      required: true,
-      minLength: 8,
-      pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/,
-      custom: (value: string) => {
-        if (!value) return null
-        if (!/(?=.*[a-z])/.test(value)) return 'Must contain at least one lowercase letter'
-        if (!/(?=.*[A-Z])/.test(value)) return 'Must contain at least one uppercase letter'
-        if (!/(?=.*\d)/.test(value)) return 'Must contain at least one number'
-        if (!/(?=.*[@$!%*?&])/.test(value)) return 'Must contain at least one special character'
-        return null
-      }
-    },
-    confirmPassword: {
-      required: true,
-      custom: (value: string, data?: Record<string, any>) => {
-        if (data && value !== data.newPassword) {
-          return 'Passwords do not match'
-        }
-        return null
-      }
-    }
-  } as ValidationSchema,
-
-  /**
-   * Mood entry validation schema
-   */
   moodEntry: {
-    emotion: {
-      required: true
-    },
-    intensity: {
-      required: true,
-      numeric: true,
-      min: 1,
-      max: 5
-    },
-    notes: {
-      maxLength: 1000
-    },
-    tags: {
-      custom: (value: string[]) => {
-        if (value && value.length > 10) {
-          return 'Maximum 10 tags allowed'
-        }
-        return null
-      }
-    }
-  } as ValidationSchema,
-
-  /**
-   * Support ticket validation schema
-   */
-  supportTicket: {
-    subject: {
-      required: true,
-      minLength: 5,
-      maxLength: 100
-    },
-    message: {
-      required: true,
-      minLength: 20,
-      maxLength: 2000
-    },
-    category: {
-      required: true
-    },
-    priority: {
-      required: true
-    }
+    emotion: { required: true } as ValidationRule,
+    intensity: { required: true, numeric: true, min: INTENSITY_RANGE.min, max: INTENSITY_RANGE.max } as ValidationRule,
+    notes: { maxLength: FIELD_LIMITS.NOTES_MAX } as ValidationRule,
+    tags: { minLength: FIELD_LIMITS.TAG_MIN } as ValidationRule
   } as ValidationSchema
-}
+} as const
 
 /**
  * React hook for form validation

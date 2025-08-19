@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react'
+import { INTENSITY_RANGE } from '../../constants/validationConstants'
 
 interface RangeSliderProps {
   value: number
@@ -24,8 +25,8 @@ interface RangeSliderProps {
 const RangeSlider: React.FC<RangeSliderProps> = ({
   value,
   onChange,
-  min = 1,
-  max = 10,
+  min = INTENSITY_RANGE.min,
+  max = INTENSITY_RANGE.max,
   step = 1,
   label,
   showValue = true,
