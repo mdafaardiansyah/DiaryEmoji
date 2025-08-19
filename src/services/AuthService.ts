@@ -1,235 +1,163 @@
-/**
- * Service layer for authentication operations
- * Handles user authentication, profile management, and session handling
- */
-
-import { supabase, executeOptimizedQuery } from '../lib/supabase'
+import { supabase } from '../lib/supabase'
+import { BaseService } from './BaseService'
 import { AppError, ErrorType } from '../utils/errorHandling'
-import { handleAsyncError } from '../lib/utils'
-import { User, Session, AuthError } from '@supabase/supabase-js'
-import { UserProfile } from '../types'
-
-export interface SignUpData {
-  email: string
-  password: string
-  firstName?: string
-  lastName?: string
-}
-
-export interface SignInData {
-  email: string
-  password: string
-}
-
-export interface UpdateProfileData {
-  firstName?: string
-  lastName?: string
-  avatar?: string
-  bio?: string
-}
-
-export interface UpdatePasswordData {
-  currentPassword: string
-  newPassword: string
-}
-
-export interface AuthState {
-  user: User | null
-  session: Session | null
-  profile: UserProfile | null
-  isLoading: boolean
-  isAuthenticated: boolean
-}
+import type { User, Session } from '@supabase/supabase-js'
+import type { UserProfile, SignInData, SignUpData, UpdateProfileData } from '../types'
 
 /**
- * Service class for authentication operations
- * Encapsulates all business logic related to user authentication and profile management
+ * Service for managing authentication and user profiles with optimized queries and caching
  */
-export class AuthService {
-  /**
-   * Sign up a new user
-   */
-  static async signUp(
-    data: SignUpData,
-    options: {
-      signal?: AbortSignal
-    } = {}
-  ): Promise<{ user: User | null; session: Session | null }> {
-    const { signal } = options
+class AuthService extends BaseService {
+  private static instance: AuthService
 
-    try {
-      return await executeOptimizedQuery(
-        `signup_${data.email}_${Date.now()}`,
-        async () => {
-          const { data: authData, error } = await supabase.auth.signUp({
-            email: data.email,
-            password: data.password,
-            options: {
-              data: {
-                first_name: data.firstName,
-                last_name: data.lastName
-              }
-            }
-          })
+  private constructor() {
+    super()
+  }
 
-          if (error) {
-            throw new AppError(
-              `Sign up failed: ${error.message}`,
-              ErrorType.AUTHENTICATION,
-              error.name,
-              undefined,
-              { originalError: error, email: data.email }
-            )
-          }
-
-          // Create user profile if user was created
-          if (authData.user && !error) {
-            try {
-              await this.createUserProfile(authData.user.id, {
-                firstName: data.firstName,
-                lastName: data.lastName
-              })
-            } catch (profileError) {
-              console.warn('Failed to create user profile:', profileError)
-              // Don't throw here as the user was successfully created
-            }
-          }
-
-          return {
-            user: authData.user,
-            session: authData.session
-          }
-        },
-        { cache: false, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to sign up user')
+  static getInstance(): AuthService {
+    if (!AuthService.instance) {
+      AuthService.instance = new AuthService()
     }
+    return AuthService.instance
   }
 
   /**
-   * Sign in an existing user
+   * Sign in with email and password
    */
-  static async signIn(
+  async signIn(
     data: SignInData,
     options: {
       signal?: AbortSignal
     } = {}
   ): Promise<{ user: User | null; session: Session | null }> {
-    const { signal } = options
+    this.validateRequired({ email: data.email, password: data.password }, 'signIn')
 
-    try {
-      return await executeOptimizedQuery(
-        `signin_${data.email}_${Date.now()}`,
-        async () => {
-          const { data: authData, error } = await supabase.auth.signInWithPassword({
-            email: data.email,
-            password: data.password
-          })
+    return this.executeQuery(
+      'signIn',
+      async () => {
+        const { data: authData, error } = await supabase.auth.signInWithPassword({
+          email: data.email,
+          password: data.password
+        })
 
-          if (error) {
-            throw new AppError(
-              `Sign in failed: ${error.message}`,
-              ErrorType.AUTHENTICATION,
-              error.name,
-              undefined,
-              { originalError: error, email: data.email }
-            )
+        if (error) {
+          throw new AppError(
+            `Sign in failed: ${error.message}`,
+            ErrorType.AUTHENTICATION_ERROR,
+            error.status || 500,
+            undefined,
+            { email: data.email }
+          )
+        }
+
+        return {
+          user: authData.user,
+          session: authData.session
+        }
+      }
+    )
+  }
+
+  /**
+   * Sign up with email and password
+   */
+  async signUp(
+    data: SignUpData,
+    options: {
+      signal?: AbortSignal
+    } = {}
+  ): Promise<{ user: User | null; session: Session | null }> {
+    this.validateRequired({ email: data.email, password: data.password }, 'signUp')
+
+    return this.executeQuery(
+      'signUp',
+      async () => {
+        const { data: authData, error } = await supabase.auth.signUp({
+          email: data.email,
+          password: data.password,
+          options: {
+            data: {
+              first_name: data.firstName,
+              last_name: data.lastName
+            }
           }
+        })
 
-          return {
-            user: authData.user,
-            session: authData.session
-          }
-        },
-        { cache: false, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to sign in user')
-    }
+        if (error) {
+          throw new AppError(
+            `Sign up failed: ${error.message}`,
+            ErrorType.AUTHENTICATION_ERROR,
+            error.status || 500,
+            undefined,
+            { email: data.email }
+          )
+        }
+
+        return {
+          user: authData.user,
+          session: authData.session
+        }
+      }
+    )
   }
 
   /**
    * Sign out the current user
    */
-  static async signOut(
+  async signOut(
     options: {
       signal?: AbortSignal
     } = {}
   ): Promise<void> {
-    const { signal } = options
+    return this.executeQuery(
+      'signOut',
+      async () => {
+        const { error } = await supabase.auth.signOut()
 
-    try {
-      await executeOptimizedQuery(
-        `signout_${Date.now()}`,
-        async () => {
-          const { error } = await supabase.auth.signOut()
-
-          if (error) {
-            throw new AppError(
-              `Sign out failed: ${error.message}`,
-              ErrorType.AUTHENTICATION,
-              error.name,
-              undefined,
-              { originalError: error }
-            )
-          }
-
-          return true
-        },
-        { cache: false, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to sign out user')
-    }
+        if (error) {
+          throw new AppError(
+            `Sign out failed: ${error.message}`,
+            ErrorType.AUTHENTICATION_ERROR,
+            error.status || 500
+          )
+        }
+      }
+    )
   }
 
   /**
    * Get current user session
    */
-  static async getCurrentSession(
+  async getCurrentSession(
     options: {
-      cache?: boolean
-      cacheTTL?: number
       signal?: AbortSignal
     } = {}
   ): Promise<{ user: User | null; session: Session | null }> {
-    const { cache = true, cacheTTL = 60000, signal } = options // 1 min cache
+    return this.executeQuery(
+      'getCurrentSession',
+      async () => {
+        const { data, error } = await supabase.auth.getSession()
 
-    try {
-      const cacheKey = `current_session_${Date.now()}`
-      
-      return await executeOptimizedQuery(
-        cacheKey,
-        async () => {
-          const { data, error } = await supabase.auth.getSession()
+        if (error) {
+          throw new AppError(
+            `Failed to get current session: ${error.message}`,
+            ErrorType.AUTHENTICATION_ERROR,
+            error.status || 500
+          )
+        }
 
-          if (error) {
-            throw new AppError(
-              `Failed to get current session: ${error.message}`,
-              ErrorType.AUTHENTICATION,
-              error.name,
-              undefined,
-              { originalError: error }
-            )
-          }
-
-          return {
-            user: data.session?.user || null,
-            session: data.session
-          }
-        },
-        { cache, cacheTTL, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to get current session')
-    }
+        return {
+          user: data.session?.user || null,
+          session: data.session
+        }
+      }
+    )
   }
 
   /**
    * Get user profile
    */
-  static async getUserProfile(
+  async getUserProfile(
     userId: string,
     options: {
       cache?: boolean
@@ -237,47 +165,41 @@ export class AuthService {
       signal?: AbortSignal
     } = {}
   ): Promise<UserProfile | null> {
-    const { cache = true, cacheTTL = 300000, signal } = options // 5 min cache
+    this.validateRequired({ userId }, 'getUserProfile')
+    const { cache = true } = options
 
-    try {
-      const cacheKey = `user_profile_${userId}`
-      
-      return await executeOptimizedQuery(
-        cacheKey,
-        async () => {
-          const { data, error } = await supabase
-            .from('profiles')
-            .select('*')
-            .eq('id', userId)
-            .single()
+    return this.executeQuery(
+      'getUserProfile',
+      async () => {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', userId)
+          .single()
 
-          if (error) {
-            if (error.code === 'PGRST116') {
-              // Profile not found, return null
-              return null
-            }
-            throw new AppError(
-              `Failed to fetch user profile: ${error.message}`,
-              ErrorType.DATABASE_ERROR,
-              error.code,
-              undefined,
-              { originalError: error, userId }
-            )
+        if (error) {
+          if (error.code === 'PGRST116') {
+            return null // Profile not found
           }
+          throw new AppError(
+            `Failed to fetch user profile: ${error.message}`,
+            ErrorType.DATABASE_ERROR,
+            error.code,
+            undefined,
+            { originalError: error, userId }
+          )
+        }
 
-          return data
-        },
-        { cache, cacheTTL, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to get user profile')
-    }
+        return data
+      },
+      { useCache: cache, cacheKey: `user_profile_${userId}` }
+    )
   }
 
   /**
    * Create user profile
    */
-  static async createUserProfile(
+  async createUserProfile(
     userId: string,
     profileData: {
       firstName?: string
@@ -289,353 +211,256 @@ export class AuthService {
       signal?: AbortSignal
     } = {}
   ): Promise<UserProfile> {
-    const { signal } = options
+    this.validateRequired({ userId }, 'createUserProfile')
 
-    try {
-      return await executeOptimizedQuery(
-        `create_profile_${userId}`,
-        async () => {
-          const { data, error } = await supabase
-            .from('profiles')
-            .insert({
-              id: userId,
-              first_name: profileData.firstName,
-              last_name: profileData.lastName,
-              avatar_url: profileData.avatar,
-              bio: profileData.bio
-            })
-            .select()
-            .single()
+    return this.executeQuery(
+      'createUserProfile',
+      async () => {
+        const { data, error } = await supabase
+          .from('profiles')
+          .insert({
+            id: userId,
+            first_name: profileData.firstName,
+            last_name: profileData.lastName,
+            avatar_url: profileData.avatar,
+            bio: profileData.bio
+          })
+          .select()
+          .single()
 
-          if (error) {
-            throw new AppError(
-              `Failed to create user profile: ${error.message}`,
-              ErrorType.DATABASE_ERROR,
-              error.code,
-              undefined,
-              { originalError: error, userId, profileData }
-            )
-          }
+        if (error) {
+          throw new AppError(
+            `Failed to create user profile: ${error.message}`,
+            ErrorType.DATABASE_ERROR,
+            error.code,
+            undefined,
+            { originalError: error, userId }
+          )
+        }
 
-          return data
-        },
-        { cache: false, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to create user profile')
-    }
+        return data
+      }
+    )
   }
 
   /**
    * Update user profile
    */
-  static async updateUserProfile(
+  async updateUserProfile(
     userId: string,
     updates: UpdateProfileData,
     options: {
       signal?: AbortSignal
     } = {}
   ): Promise<UserProfile> {
-    const { signal } = options
+    this.validateRequired({ userId }, 'updateUserProfile')
 
-    try {
-      return await executeOptimizedQuery(
-        `update_profile_${userId}`,
-        async () => {
-          const updateData: any = {}
-          if (updates.firstName !== undefined) updateData.first_name = updates.firstName
-          if (updates.lastName !== undefined) updateData.last_name = updates.lastName
-          if (updates.avatar !== undefined) updateData.avatar_url = updates.avatar
-          if (updates.bio !== undefined) updateData.bio = updates.bio
+    return this.executeQuery(
+      'updateUserProfile',
+      async () => {
+        const updateData: any = {}
+        if (updates.firstName !== undefined) updateData.first_name = updates.firstName
+        if (updates.lastName !== undefined) updateData.last_name = updates.lastName
+        if (updates.avatar !== undefined) updateData.avatar_url = updates.avatar
+        if (updates.bio !== undefined) updateData.bio = updates.bio
 
-          const { data, error } = await supabase
-            .from('profiles')
-            .update(updateData)
-            .eq('id', userId)
-            .select()
-            .single()
+        const { data, error } = await supabase
+          .from('profiles')
+          .update(updateData)
+          .eq('id', userId)
+          .select()
+          .single()
 
-          if (error) {
-            throw new AppError(
-              `Failed to update user profile: ${error.message}`,
-              ErrorType.DATABASE_ERROR,
-              error.code,
-              undefined,
-              { originalError: error, userId, updates }
-            )
-          }
+        if (error) {
+          throw new AppError(
+            `Failed to update user profile: ${error.message}`,
+            ErrorType.DATABASE_ERROR,
+            error.code,
+            undefined,
+            { originalError: error, userId, updates }
+          )
+        }
 
-          return data
-        },
-        { cache: false, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to update user profile')
-    }
+        return data
+      }
+    )
   }
 
   /**
    * Update user password
    */
-  static async updatePassword(
-    data: UpdatePasswordData,
+  async updatePassword(
+    newPassword: string,
     options: {
       signal?: AbortSignal
     } = {}
   ): Promise<void> {
-    const { signal } = options
+    this.validateRequired({ newPassword }, 'updatePassword')
 
-    try {
-      await executeOptimizedQuery(
-        `update_password_${Date.now()}`,
-        async () => {
-          // Verify current password by attempting to sign in
-          const { data: session } = await supabase.auth.getSession()
-          if (!session.session?.user?.email) {
-            throw new AppError(
-              'No active session found',
-              ErrorType.AUTHENTICATION,
-              undefined,
-              401,
-              {}
-            )
-          }
+    return this.executeQuery(
+      'updatePassword',
+      async () => {
+        const { error } = await supabase.auth.updateUser({
+          password: newPassword
+        })
 
-          // Verify current password
-          const { error: verifyError } = await supabase.auth.signInWithPassword({
-            email: session.session.user.email,
-            password: data.currentPassword
-          })
-
-          if (verifyError) {
-            throw new AppError(
-              'Current password is incorrect',
-              ErrorType.AUTHENTICATION,
-              verifyError.name,
-              401,
-              { originalError: verifyError }
-            )
-          }
-
-          // Update password
-          const { error } = await supabase.auth.updateUser({
-            password: data.newPassword
-          })
-
-          if (error) {
-            throw new AppError(
-              `Failed to update password: ${error.message}`,
-              ErrorType.AUTHENTICATION,
-              error.name,
-              undefined,
-              { originalError: error }
-            )
-          }
-
-          return true
-        },
-        { cache: false, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to update password')
-    }
+        if (error) {
+          throw new AppError(
+            `Failed to update password: ${error.message}`,
+            ErrorType.AUTHENTICATION_ERROR,
+            error.status || 500
+          )
+        }
+      }
+    )
   }
 
   /**
-   * Send password reset email
+   * Reset password via email
    */
-  static async resetPassword(
+  async resetPassword(
     email: string,
     options: {
       signal?: AbortSignal
     } = {}
   ): Promise<void> {
-    const { signal } = options
+    this.validateRequired({ email }, 'resetPassword')
 
-    try {
-      await executeOptimizedQuery(
-        `reset_password_${email}_${Date.now()}`,
-        async () => {
-          const { error } = await supabase.auth.resetPasswordForEmail(email, {
-            redirectTo: `${window.location.origin}/reset-password`
-          })
+    return this.executeQuery(
+      'resetPassword',
+      async () => {
+        const { error } = await supabase.auth.resetPasswordForEmail(email)
 
-          if (error) {
-            throw new AppError(
-              `Failed to send reset email: ${error.message}`,
-              ErrorType.AUTHENTICATION,
-              error.name,
-              undefined,
-              { originalError: error, email }
-            )
-          }
-
-          return true
-        },
-        { cache: false, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to send password reset email')
-    }
+        if (error) {
+          throw new AppError(
+            `Failed to send password reset email: ${error.message}`,
+            ErrorType.AUTHENTICATION_ERROR,
+            error.status || 500,
+            undefined,
+            { email }
+          )
+        }
+      }
+    )
   }
 
   /**
    * Delete user account
    */
-  static async deleteAccount(
+  async deleteAccount(
     userId: string,
-    password: string,
     options: {
       signal?: AbortSignal
     } = {}
   ): Promise<void> {
-    const { signal } = options
+    this.validateRequired({ userId }, 'deleteAccount')
 
-    try {
-      await executeOptimizedQuery(
-        `delete_account_${userId}`,
-        async () => {
-          // Verify password before deletion
-          const { data: session } = await supabase.auth.getSession()
-          if (!session.session?.user?.email) {
-            throw new AppError(
-              'No active session found',
-              ErrorType.AUTHENTICATION,
-              undefined,
-              401,
-              {}
-            )
-          }
+    return this.executeQuery(
+      'deleteAccount',
+      async () => {
+        // First delete the user profile
+        const { error: profileError } = await supabase
+          .from('profiles')
+          .delete()
+          .eq('id', userId)
 
-          const { error: verifyError } = await supabase.auth.signInWithPassword({
-            email: session.session.user.email,
-            password
-          })
+        if (profileError) {
+          throw new AppError(
+            `Failed to delete user profile: ${profileError.message}`,
+            ErrorType.DATABASE_ERROR,
+            profileError.code,
+            undefined,
+            { originalError: profileError, userId }
+          )
+        }
 
-          if (verifyError) {
-            throw new AppError(
-              'Password verification failed',
-              ErrorType.AUTHENTICATION,
-              verifyError.name,
-              401,
-              { originalError: verifyError }
-            )
-          }
+        // Then delete all mood entries
+        const { error: entriesError } = await supabase
+          .from('mood_entries')
+          .delete()
+          .eq('user_id', userId)
 
-          // Delete user data (this should trigger cascading deletes)
-          const { error: profileError } = await supabase
-            .from('profiles')
-            .delete()
-            .eq('id', userId)
-
-          if (profileError) {
-            console.warn('Failed to delete user profile:', profileError)
-          }
-
-          // Delete auth user (this requires admin privileges in production)
-          // In a real app, this would typically be handled by a server-side function
-          const { error: authError } = await supabase.auth.admin.deleteUser(userId)
-
-          if (authError) {
-            throw new AppError(
-              `Failed to delete user account: ${authError.message}`,
-              ErrorType.AUTHENTICATION,
-              authError.name,
-              undefined,
-              { originalError: authError, userId }
-            )
-          }
-
-          return true
-        },
-        { cache: false, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to delete user account')
-    }
+        if (entriesError) {
+          throw new AppError(
+            `Failed to delete user mood entries: ${entriesError.message}`,
+            ErrorType.DATABASE_ERROR,
+            entriesError.code,
+            undefined,
+            { originalError: entriesError, userId }
+          )
+        }
+      }
+    )
   }
 
   /**
-   * Refresh the current session
+   * Refresh current session
    */
-  static async refreshSession(
+  async refreshSession(
     options: {
       signal?: AbortSignal
     } = {}
   ): Promise<{ user: User | null; session: Session | null }> {
-    const { signal } = options
+    return this.executeQuery(
+      'refreshSession',
+      async () => {
+        const { data, error } = await supabase.auth.refreshSession()
 
-    try {
-      return await executeOptimizedQuery(
-        `refresh_session_${Date.now()}`,
-        async () => {
-          const { data, error } = await supabase.auth.refreshSession()
+        if (error) {
+          throw new AppError(
+            `Failed to refresh session: ${error.message}`,
+            ErrorType.AUTHENTICATION_ERROR,
+            error.status || 500
+          )
+        }
 
-          if (error) {
-            throw new AppError(
-              `Failed to refresh session: ${error.message}`,
-              ErrorType.AUTHENTICATION,
-              error.name,
-              undefined,
-              { originalError: error }
-            )
-          }
-
-          return {
-            user: data.user,
-            session: data.session
-          }
-        },
-        { cache: false, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to refresh session')
-    }
+        return {
+          user: data.user,
+          session: data.session
+        }
+      }
+    )
   }
 
   /**
    * Check if email is available for registration
    */
-  static async checkEmailAvailability(
+  async checkEmailAvailability(
     email: string,
     options: {
-      cache?: boolean
-      cacheTTL?: number
       signal?: AbortSignal
     } = {}
   ): Promise<boolean> {
-    const { cache = true, cacheTTL = 60000, signal } = options // 1 min cache
+    this.validateRequired({ email }, 'checkEmailAvailability')
 
-    try {
-      const cacheKey = `email_availability_${email}`
-      
-      return await executeOptimizedQuery(
-        cacheKey,
-        async () => {
-          // This is a simplified check - in production you'd want a proper endpoint
-          const { data, error } = await supabase
-            .from('profiles')
-            .select('id')
-            .eq('email', email)
-            .limit(1)
+    return this.executeQuery(
+      'checkEmailAvailability',
+      async () => {
+        // This is a simplified check - in a real app you might want to
+        // implement a more sophisticated availability check
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('email', email)
+          .single()
 
-          if (error && error.code !== 'PGRST116') {
-            throw new AppError(
-              `Failed to check email availability: ${error.message}`,
-              ErrorType.DATABASE_ERROR,
-              error.code,
-              undefined,
-              { originalError: error, email }
-            )
-          }
+        if (error && error.code === 'PGRST116') {
+          return true // Email not found, so it's available
+        }
 
-          return !data || data.length === 0
-        },
-        { cache, cacheTTL, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to check email availability')
-    }
+        if (error) {
+          throw new AppError(
+            `Failed to check email availability: ${error.message}`,
+            ErrorType.DATABASE_ERROR,
+            error.code,
+            undefined,
+            { originalError: error, email }
+          )
+        }
+
+        return false // Email found, so it's not available
+      }
+    )
   }
 }
 

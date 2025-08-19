@@ -3,10 +3,10 @@
  * Handles file uploads, storage management, and media attachments
  */
 
-import { supabase, executeOptimizedQuery } from '../lib/supabase'
-import { AppError, ErrorType } from '../utils/errorHandling'
-import { handleAsyncError } from '../lib/utils'
-import { MediaAttachment, MediaType } from '../types'
+import { supabase } from '../lib/supabase'
+import { AppError, ErrorType, handleAsyncError } from '../utils/errorHandling'
+import type { MediaAttachment, MediaType } from '../types/media'
+import { BaseService } from './BaseService'
 
 
 export interface UploadMediaOptions {
@@ -29,10 +29,21 @@ export interface MediaValidationOptions {
 }
 
 /**
- * Service class for media operations
- * Encapsulates all business logic related to media handling
+ * Service for handling media attachments and file operations
  */
-export class MediaService {
+class MediaService extends BaseService {
+  private static instance: MediaService
+
+  private constructor() {
+    super()
+  }
+
+  static getInstance(): MediaService {
+    if (!MediaService.instance) {
+      MediaService.instance = new MediaService()
+    }
+    return MediaService.instance
+  }
   // Default validation settings
   private static readonly DEFAULT_VALIDATION: MediaValidationOptions = {
     maxSizeBytes: 10 * 1024 * 1024, // 10MB
@@ -43,7 +54,7 @@ export class MediaService {
   /**
    * Validate media file before upload
    */
-  static validateMediaFile(
+  validateMediaFile(
     file: File,
     options: MediaValidationOptions = {}
   ): { isValid: boolean; error?: string } {
@@ -71,28 +82,29 @@ export class MediaService {
   /**
    * Upload media file to Supabase storage
    */
-  static async uploadMedia(
+  async uploadMedia(
     options: UploadMediaOptions,
     validationOptions?: MediaValidationOptions
   ): Promise<MediaUploadResult> {
     const { file, userId, moodEntryId, mediaType, signal } = options
 
-    try {
-      // Validate file
-      const validation = this.validateMediaFile(file, validationOptions)
-      if (!validation.isValid) {
-        throw new AppError(
-          validation.error || 'Invalid file',
-          ErrorType.VALIDATION_ERROR,
-          undefined,
-          400,
-          { fileName: file.name, fileType: file.type, fileSize: file.size }
-        )
-      }
+    this.validateRequired({ file, userId })
 
-      return await executeOptimizedQuery(
-        `upload_media_${userId}_${Date.now()}`,
-        async () => {
+    // Validate file
+    const validation = this.validateMediaFile(file, validationOptions)
+    if (!validation.isValid) {
+      throw new AppError(
+        validation.error || 'Invalid file',
+        ErrorType.VALIDATION_ERROR,
+        undefined,
+        400,
+        { fileName: file.name, fileType: file.type, fileSize: file.size }
+      )
+    }
+
+    return await this.executeQuery(
+      `upload_media_${userId}_${Date.now()}`,
+      async () => {
           // Generate unique file path
           const timestamp = Date.now()
           const randomString = Math.random().toString(36).substring(2, 15)
@@ -162,17 +174,14 @@ export class MediaService {
             publicUrl: urlData.publicUrl
           }
         },
-        { cache: false, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to upload media file')
-    }
+      { cache: false, signal }
+    )
   }
 
   /**
    * Delete media attachment and associated file
    */
-  static async deleteMedia(
+  async deleteMedia(
     attachmentId: string,
     userId: string,
     options: {
@@ -181,10 +190,11 @@ export class MediaService {
   ): Promise<void> {
     const { signal } = options
 
-    try {
-      await executeOptimizedQuery(
-        `delete_media_${attachmentId}`,
-        async () => {
+    this.validateRequired({ attachmentId, userId })
+
+    return await this.executeQuery(
+      `delete_media_${attachmentId}`,
+      async () => {
           // First, get the attachment to find the file path
           const { data: attachment, error: fetchError } = await supabase
             .from('media_attachments')
@@ -232,17 +242,14 @@ export class MediaService {
 
           return true
         },
-        { cache: false, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to delete media attachment')
-    }
+      { cache: false, signal }
+    )
   }
 
   /**
    * Get signed URL for private media access
    */
-  static async getSignedUrl(
+  async getSignedUrl(
     filePath: string,
     expiresIn: number = 3600,
     options: {
@@ -253,12 +260,13 @@ export class MediaService {
   ): Promise<string> {
     const { cache = true, cacheTTL = Math.min(expiresIn * 1000, 3600000), signal } = options
 
-    try {
-      const cacheKey = `signed_url_${filePath}_${expiresIn}`
-      
-      return await executeOptimizedQuery(
-        cacheKey,
-        async () => {
+    this.validateRequired({ filePath })
+
+    const cacheKey = `signed_url_${filePath}_${expiresIn}`
+    
+    return await this.executeQuery(
+      cacheKey,
+      async () => {
           const { data, error } = await supabase.storage
             .from('mood-media')
             .createSignedUrl(filePath, expiresIn)
@@ -275,17 +283,14 @@ export class MediaService {
 
           return data.signedUrl
         },
-        { cache, cacheTTL, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to generate signed URL for media')
-    }
+      { cache, cacheTTL, signal }
+    )
   }
 
   /**
    * Get media attachments for a mood entry
    */
-  static async getMediaAttachments(
+  async getMediaAttachments(
     moodEntryId: string,
     options: {
       cache?: boolean
@@ -295,12 +300,13 @@ export class MediaService {
   ): Promise<MediaAttachment[]> {
     const { cache = true, cacheTTL = 300000, signal } = options // 5 min cache
 
-    try {
-      const cacheKey = `media_attachments_${moodEntryId}`
-      
-      return await executeOptimizedQuery(
-        cacheKey,
-        async () => {
+    this.validateRequired({ moodEntryId })
+
+    const cacheKey = `media_attachments_${moodEntryId}`
+    
+    return await this.executeQuery(
+      cacheKey,
+      async () => {
           const { data, error } = await supabase
             .from('media_attachments')
             .select('*')
@@ -319,17 +325,14 @@ export class MediaService {
 
           return data || []
         },
-        { cache, cacheTTL, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to fetch media attachments')
-    }
+      { cache, cacheTTL, signal }
+    )
   }
 
   /**
    * Update media attachment metadata
    */
-  static async updateMediaAttachment(
+  async updateMediaAttachment(
     attachmentId: string,
     userId: string,
     updates: {
@@ -342,10 +345,11 @@ export class MediaService {
   ): Promise<MediaAttachment> {
     const { signal } = options
 
-    try {
-      return await executeOptimizedQuery(
-        `update_media_${attachmentId}`,
-        async () => {
+    this.validateRequired({ attachmentId, userId, updates })
+
+    return await this.executeQuery(
+      `update_media_${attachmentId}`,
+      async () => {
           const { data, error } = await supabase
             .from('media_attachments')
             .update(updates)
@@ -366,17 +370,14 @@ export class MediaService {
 
           return data
         },
-        { cache: false, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to update media attachment')
-    }
+      { cache: false, signal }
+    )
   }
 
   /**
    * Get storage usage statistics for a user
    */
-  static async getStorageStats(
+  async getStorageStats(
     userId: string,
     options: {
       cache?: boolean
@@ -390,12 +391,13 @@ export class MediaService {
   }> {
     const { cache = true, cacheTTL = 600000, signal } = options // 10 min cache
 
-    try {
-      const cacheKey = `storage_stats_${userId}`
-      
-      return await executeOptimizedQuery(
-        cacheKey,
-        async () => {
+    this.validateRequired({ userId })
+
+    const cacheKey = `storage_stats_${userId}`
+    
+    return await this.executeQuery(
+      cacheKey,
+      async () => {
           const { data, error } = await supabase
             .from('media_attachments')
             .select('media_type, file_size')
@@ -435,17 +437,14 @@ export class MediaService {
 
           return stats
         },
-        { cache, cacheTTL, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to fetch storage statistics')
-    }
+      { cache, cacheTTL, signal }
+    )
   }
 
   /**
    * Clean up orphaned media files (files without associated mood entries)
    */
-  static async cleanupOrphanedMedia(
+  async cleanupOrphanedMedia(
     userId: string,
     options: {
       dryRun?: boolean
@@ -454,10 +453,11 @@ export class MediaService {
   ): Promise<{ deletedCount: number; freedBytes: number; errors: string[] }> {
     const { dryRun = false, signal } = options
 
-    try {
-      return await executeOptimizedQuery(
-        `cleanup_orphaned_${userId}_${Date.now()}`,
-        async () => {
+    this.validateRequired({ userId })
+
+    return await this.executeQuery(
+      `cleanup_orphaned_${userId}_${Date.now()}`,
+      async () => {
           // Find orphaned media attachments
           const { data: orphanedMedia, error } = await supabase
             .from('media_attachments')
@@ -495,7 +495,7 @@ export class MediaService {
           // Delete orphaned media
           for (const media of orphanedMedia) {
             try {
-              await this.deleteMedia(media.id, userId, { signal })
+              await MediaService.getInstance().deleteMedia(media.id, userId, { signal })
               result.deletedCount++
               result.freedBytes += media.file_size || 0
             } catch (error) {
@@ -505,11 +505,8 @@ export class MediaService {
 
           return result
         },
-        { cache: false, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to cleanup orphaned media files')
-    }
+      { cache: false, signal }
+    )
   }
 }
 

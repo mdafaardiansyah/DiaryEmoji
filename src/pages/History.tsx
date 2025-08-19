@@ -17,7 +17,7 @@ type ValuePiece = Date | null
 const History: React.FC = React.memo(() => {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const { entries, loading } = useMoodEntries()
+  const { entries, loading, error } = useMoodEntries()
   const [viewMode, setViewMode] = useState<ViewMode>('timeline')
   const [selectedDate, setSelectedDate] = useState<Value>(new Date())
   const [searchTerm, setSearchTerm] = useState('')
@@ -300,7 +300,24 @@ const History: React.FC = React.memo(() => {
         {viewMode === 'timeline' ? (
           /* Timeline View */
           <div className="space-y-4">
-            {loading ? (
+            {error ? (
+              <div className="text-center py-12">
+                <div className="w-16 h-16 bg-red-100 dark:bg-red-900/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <span className="text-red-600 dark:text-red-400 text-2xl">⚠️</span>
+                </div>
+                <h3 className="font-display text-lg font-medium text-red-600 dark:text-red-400 mb-2 transition-colors duration-300">
+                  {error.includes('Network') || error.includes('connection') ? 'Network Error' : 
+                   error.includes('server') || error.includes('service') ? 'Server Error' : 'Error'}
+                </h3>
+                <p className="font-sans text-red-500 dark:text-red-400 transition-colors duration-300">{error}</p>
+                <button
+                  onClick={() => window.location.reload()}
+                  className="mt-4 bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors"
+                >
+                  Try Again
+                </button>
+              </div>
+            ) : loading ? (
               <div className="text-center py-8">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#E9C46A] dark:border-dark-accent-primary mx-auto"></div>
                 <p className="text-gray-600 dark:text-dark-text-secondary mt-2 transition-colors duration-300">Loading entries...</p>

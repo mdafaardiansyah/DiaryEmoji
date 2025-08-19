@@ -222,7 +222,7 @@ const NewEntry = React.memo(() => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#F1FAEE] via-[#A8DADC] to-[#E9C46A] dark:from-dark-bg-primary dark:via-dark-bg-secondary dark:to-dark-bg-tertiary p-4 transition-colors duration-300">
+    <main className="min-h-screen bg-gradient-to-br from-[#F1FAEE] via-[#A8DADC] to-[#E9C46A] dark:from-dark-bg-primary dark:via-dark-bg-secondary dark:to-dark-bg-tertiary p-4 transition-colors duration-300">
       <div className="max-w-md mx-auto">
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
@@ -411,7 +411,7 @@ const NewEntry = React.memo(() => {
           </button>
         </div>
       </div>
-    </div>
+    </main>
   )
 })
 

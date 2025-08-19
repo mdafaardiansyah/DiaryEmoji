@@ -22,6 +22,8 @@
     "noFallthroughCasesInSwitch": false,
     "noUncheckedSideEffectImports": false,
     "forceConsistentCasingInFileNames": false,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
     "baseUrl": "./",
     "paths": {
       "@/*": [
@@ -30,11 +32,14 @@
     },
     "types": [
       "node",
-      "express"
+      "express",
+      "jest",
+      "@testing-library/jest-dom"
     ]
   },
   "include": [
     "src",
-    "api"
+    "api",
+    "src/test/setup.ts"
   ]
 }

@@ -1,274 +1,206 @@
-/**
- * Service layer for mood entry operations
- * Provides centralized business logic and data access for mood entries
- */
-
-import { supabase, executeOptimizedQuery, executeBatchQueries } from '../lib/supabase'
+import { supabase } from '../lib/supabase'
+import { BaseService } from './BaseService'
 import { AppError, ErrorType } from '../utils/errorHandling'
-import { handleAsyncError } from '../lib/utils'
-import { MoodEntry, EmotionType, MoodIntensity, MediaAttachment } from '../types'
-
-
-export interface CreateMoodEntryData {
-  emotion: EmotionType
-  intensity: MoodIntensity
-  notes?: string
-  tags?: string[]
-  user_id: string
-}
-
-export interface UpdateMoodEntryData extends Partial<CreateMoodEntryData> {
-  id: string
-}
-
-export interface MoodEntryFilters {
-  startDate?: Date
-  endDate?: Date
-  emotions?: EmotionType[]
-  intensityRange?: [number, number]
-  tags?: string[]
-  hasNotes?: boolean
-  hasMedia?: boolean
-  searchText?: string
-}
-
-export interface PaginationOptions {
-  page?: number
-  limit?: number
-  orderBy?: string
-  orderDirection?: 'asc' | 'desc'
-}
-
-export interface MoodEntryStats {
-  totalEntries: number
-  currentStreak: number
-  longestStreak: number
-  averageIntensity: number
-  mostCommonEmotion: EmotionType | null
-  entriesThisWeek: number
-  entriesThisMonth: number
-}
+import type {
+  MoodEntry,
+  CreateMoodEntryData,
+  UpdateMoodEntryData,
+  MoodEntryStats,
+  EmotionType,
+  MediaAttachment
+} from '../types'
 
 /**
- * Service class for mood entry operations
- * Encapsulates all business logic related to mood entries
+ * Service for managing mood entries with optimized queries and caching
  */
-export class MoodEntryService {
+class MoodEntryService extends BaseService {
+  private static instance: MoodEntryService
+
+  private constructor() {
+    super()
+  }
+
+  static getInstance(): MoodEntryService {
+    if (!MoodEntryService.instance) {
+      MoodEntryService.instance = new MoodEntryService()
+    }
+    return MoodEntryService.instance
+  }
+
   /**
-   * Fetch mood entries with optional filtering and pagination
+   * Get mood entries for a user with filtering and pagination
    */
-  static async getMoodEntries(
+  async getMoodEntries(
     userId: string,
-    filters: MoodEntryFilters = {},
-    pagination: PaginationOptions = {},
     options: {
+      limit?: number
+      offset?: number
+      startDate?: Date
+      endDate?: Date
+      emotions?: EmotionType[]
       cache?: boolean
       cacheTTL?: number
       signal?: AbortSignal
     } = {}
   ): Promise<{ entries: MoodEntry[]; totalCount: number }> {
-    const { cache = true, cacheTTL = 300000, signal } = options // 5 min cache
-    const { page = 1, limit = 50, orderBy = 'created_at', orderDirection = 'desc' } = pagination
+    this.validateRequired({ userId }, 'getMoodEntries')
+    const { limit = 20, offset = 0, cache = true } = options
 
-    try {
-      const cacheKey = `mood_entries_${userId}_${JSON.stringify({ filters, pagination })}`
-      
-      return await executeOptimizedQuery(
-        cacheKey,
-        async () => {
-          let query = supabase
-            .from('mood_entries')
-            .select('*, media_attachments(*)', { count: 'exact' })
-            .eq('user_id', userId)
+    const cacheKey = `mood_entries_${userId}_${limit}_${offset}_${options.startDate?.toISOString() || ''}_${options.endDate?.toISOString() || ''}_${options.emotions?.join(',') || ''}`
 
-          // Apply filters
-          if (filters.startDate) {
-            query = query.gte('created_at', filters.startDate.toISOString())
-          }
-          if (filters.endDate) {
-            query = query.lte('created_at', filters.endDate.toISOString())
-          }
-          if (filters.emotions && filters.emotions.length > 0) {
-            query = query.in('emotion', filters.emotions)
-          }
-          if (filters.intensityRange) {
-            const [min, max] = filters.intensityRange
-            query = query.gte('intensity', min).lte('intensity', max)
-          }
-          if (filters.hasNotes !== undefined) {
-            if (filters.hasNotes) {
-              query = query.not('notes', 'is', null).neq('notes', '')
-            } else {
-              query = query.or('notes.is.null,notes.eq.')
-            }
-          }
-          if (filters.searchText) {
-            query = query.or(`notes.ilike.%${filters.searchText}%,tags.cs.{"${filters.searchText}"}`)
-          }
+    return this.executeQuery(
+      'getMoodEntries',
+      async () => {
+        let query = supabase
+          .from('mood_entries')
+          .select('*, media_attachments(*)', { count: 'exact' })
+          .eq('user_id', userId)
 
-          // Apply pagination and ordering
-          const offset = (page - 1) * limit
-          query = query
-            .order(orderBy, { ascending: orderDirection === 'asc' })
-            .range(offset, offset + limit - 1)
+        if (options.startDate) {
+          query = query.gte('created_at', options.startDate.toISOString())
+        }
+        if (options.endDate) {
+          query = query.lte('created_at', options.endDate.toISOString())
+        }
+        if (options.emotions && options.emotions.length > 0) {
+          query = query.in('emotion', options.emotions)
+        }
 
-          const { data, error, count } = await query
+        const { data: entries, error, count } = await query
+          .order('created_at', { ascending: false })
+          .range(offset, offset + limit - 1)
 
-          if (error) {
-            throw new AppError(
-              `Failed to fetch mood entries: ${error.message}`,
-              ErrorType.DATABASE_ERROR,
-              error.code,
-              undefined,
-              { originalError: error, userId, filters }
-            )
-          }
+        if (error) {
+          throw new AppError(
+            `Failed to fetch mood entries: ${error.message}`,
+            ErrorType.DATABASE_ERROR,
+            error.code,
+            undefined,
+            { originalError: error, userId, options }
+          )
+        }
 
-          return {
-            entries: data || [],
-            totalCount: count || 0
-          }
-        },
-        { cache, cacheTTL, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to fetch mood entries')
-    }
+        return {
+          entries: entries || [],
+          totalCount: count || 0
+        }
+      },
+      { useCache: cache, cacheKey }
+    )
   }
 
   /**
    * Create a new mood entry
    */
-  static async createMoodEntry(
+  async createMoodEntry(
     data: CreateMoodEntryData,
     options: {
       signal?: AbortSignal
     } = {}
   ): Promise<MoodEntry> {
-    const { signal } = options
+    this.validateRequired({ userId: data.user_id, emotion: data.emotion, intensity: data.intensity }, 'createMoodEntry')
 
-    try {
-      return await executeOptimizedQuery(
-        `create_mood_entry_${data.user_id}_${Date.now()}`,
-        async () => {
-          const { data: entry, error } = await supabase
-            .from('mood_entries')
-            .insert({
-              user_id: data.user_id,
-              emotion: data.emotion,
-              intensity: data.intensity,
-              notes: data.notes || null,
-              tags: data.tags || null
-            })
-            .select()
-            .single()
+    return this.executeQuery(
+      'createMoodEntry',
+      async () => {
+        const { data: entry, error } = await supabase
+          .from('mood_entries')
+          .insert(data)
+          .select()
+          .single()
 
-          if (error) {
-            throw new AppError(
-              `Failed to create mood entry: ${error.message}`,
-              ErrorType.DATABASE_ERROR,
-              error.code,
-              undefined,
-              { originalError: error, data }
-            )
-          }
+        if (error) {
+          throw new AppError(
+            `Failed to create mood entry: ${error.message}`,
+            ErrorType.DATABASE_ERROR,
+            error.code,
+            undefined,
+            { originalError: error, data }
+          )
+        }
 
-          return entry
-        },
-        { cache: false, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to create mood entry')
-    }
+        return entry
+      }
+    )
   }
 
   /**
    * Update an existing mood entry
    */
-  static async updateMoodEntry(
+  async updateMoodEntry(
     data: UpdateMoodEntryData,
     options: {
       signal?: AbortSignal
     } = {}
   ): Promise<MoodEntry> {
-    const { signal } = options
     const { id, ...updateData } = data
+    this.validateRequired({ id }, 'updateMoodEntry')
 
-    try {
-      return await executeOptimizedQuery(
-        `update_mood_entry_${id}`,
-        async () => {
-          const { data: entry, error } = await supabase
-            .from('mood_entries')
-            .update(updateData)
-            .eq('id', id)
-            .select()
-            .single()
+    return this.executeQuery(
+      'updateMoodEntry',
+      async () => {
+        const { data: entry, error } = await supabase
+          .from('mood_entries')
+          .update(updateData)
+          .eq('id', id)
+          .select()
+          .single()
 
-          if (error) {
-            throw new AppError(
-              `Failed to update mood entry: ${error.message}`,
-              ErrorType.DATABASE_ERROR,
-              error.code,
-              undefined,
-              { originalError: error, id, updateData }
-            )
-          }
+        if (error) {
+          throw new AppError(
+            `Failed to update mood entry: ${error.message}`,
+            ErrorType.DATABASE_ERROR,
+            error.code,
+            undefined,
+            { originalError: error, id, updateData }
+          )
+        }
 
-          return entry
-        },
-        { cache: false, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to update mood entry')
-    }
+        return entry
+      }
+    )
   }
 
   /**
    * Delete a mood entry
    */
-  static async deleteMoodEntry(
+  async deleteMoodEntry(
     entryId: string,
     userId: string,
     options: {
       signal?: AbortSignal
     } = {}
   ): Promise<void> {
-    const { signal } = options
+    this.validateRequired({ entryId, userId }, 'deleteMoodEntry')
 
-    try {
-      await executeOptimizedQuery(
-        `delete_mood_entry_${entryId}`,
-        async () => {
-          const { error } = await supabase
-            .from('mood_entries')
-            .delete()
-            .eq('id', entryId)
-            .eq('user_id', userId)
+    await this.executeQuery(
+      'deleteMoodEntry',
+      async () => {
+        const { error } = await supabase
+          .from('mood_entries')
+          .delete()
+          .eq('id', entryId)
+          .eq('user_id', userId)
 
-          if (error) {
-            throw new AppError(
-              `Failed to delete mood entry: ${error.message}`,
-              ErrorType.DATABASE_ERROR,
-              error.code,
-              undefined,
-              { originalError: error, entryId, userId }
-            )
-          }
+        if (error) {
+          throw new AppError(
+            `Failed to delete mood entry: ${error.message}`,
+            ErrorType.DATABASE_ERROR,
+            error.code,
+            undefined,
+            { originalError: error, entryId, userId }
+          )
+        }
 
-          return true
-        },
-        { cache: false, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to delete mood entry')
-    }
+        return true
+      }
+    )
   }
 
   /**
    * Get mood entry statistics
    */
-  static async getMoodStats(
+  async getMoodStats(
     userId: string,
     dateRange?: { startDate: Date; endDate: Date },
     options: {
@@ -277,152 +209,136 @@ export class MoodEntryService {
       signal?: AbortSignal
     } = {}
   ): Promise<MoodEntryStats> {
-    const { cache = true, cacheTTL = 600000, signal } = options // 10 min cache
+    this.validateRequired({ userId }, 'getMoodStats')
+    const { cache = true } = options
 
-    try {
-      const cacheKey = `mood_stats_${userId}_${dateRange ? `${dateRange.startDate.toISOString()}_${dateRange.endDate.toISOString()}` : 'all'}`
-      
-      return await executeOptimizedQuery(
-        cacheKey,
-        async () => {
-          let query = supabase
-            .from('mood_entries')
-            .select('emotion, intensity, created_at')
-            .eq('user_id', userId)
+    const cacheKey = `mood_stats_${userId}_${dateRange ? `${dateRange.startDate.toISOString()}_${dateRange.endDate.toISOString()}` : 'all'}`
+    
+    return this.executeQuery(
+      'getMoodStats',
+      async () => {
+        let query = supabase
+          .from('mood_entries')
+          .select('emotion, intensity, created_at')
+          .eq('user_id', userId)
 
-          if (dateRange) {
-            query = query
-              .gte('created_at', dateRange.startDate.toISOString())
-              .lte('created_at', dateRange.endDate.toISOString())
-          }
+        if (dateRange) {
+          query = query
+            .gte('created_at', dateRange.startDate.toISOString())
+            .lte('created_at', dateRange.endDate.toISOString())
+        }
 
-          const { data: entries, error } = await query.order('created_at', { ascending: false })
+        const { data: entries, error } = await query.order('created_at', { ascending: false })
 
-          if (error) {
-            throw new AppError(
-              `Failed to fetch mood statistics: ${error.message}`,
-              ErrorType.DATABASE_ERROR,
-              error.code,
-              undefined,
-              { originalError: error, userId, dateRange }
-            )
-          }
+        if (error) {
+          throw new AppError(
+            `Failed to fetch mood statistics: ${error.message}`,
+            ErrorType.DATABASE_ERROR,
+            error.code,
+            undefined,
+            { originalError: error, userId, dateRange }
+          )
+        }
 
-          return this.calculateMoodStats(entries || [])
-        },
-        { cache, cacheTTL, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to fetch mood statistics')
-    }
+        return this.calculateMoodStats(entries || [])
+      },
+      { useCache: cache, cacheKey }
+    )
   }
 
   /**
    * Get a single mood entry by ID
    */
-  static async getMoodEntryById(
+  async getMoodEntry(
     entryId: string,
+    userId: string,
     options: {
       cache?: boolean
       cacheTTL?: number
       signal?: AbortSignal
     } = {}
   ): Promise<MoodEntry | null> {
-    const { cache = true, cacheTTL = 300000, signal } = options // 5 min cache
+    this.validateRequired({ entryId, userId }, 'getMoodEntry')
+    const { cache = true } = options
 
-    try {
-      const cacheKey = `mood_entry_${entryId}`
-      
-      return await executeOptimizedQuery(
-        cacheKey,
-        async () => {
-          const { data, error } = await supabase
-            .from('mood_entries')
-            .select('*, media_attachments(*)')
-            .eq('id', entryId)
-            .single()
+    return this.executeQuery(
+      'getMoodEntry',
+      async () => {
+        const { data, error } = await supabase
+          .from('mood_entries')
+          .select('*, media_attachments(*)')
+          .eq('id', entryId)
+          .single()
 
-          if (error) {
-            if (error.code === 'PGRST116') {
-              return null // Entry not found
-            }
-            throw new AppError(
-              `Failed to fetch mood entry: ${error.message}`,
-              ErrorType.DATABASE_ERROR,
-              error.code,
-              undefined,
-              { originalError: error, entryId }
-            )
+        if (error) {
+          if (error.code === 'PGRST116') {
+            return null // Entry not found
           }
+          throw new AppError(
+            `Failed to fetch mood entry: ${error.message}`,
+            ErrorType.DATABASE_ERROR,
+            error.code,
+            undefined,
+            { originalError: error, entryId }
+          )
+        }
 
-          return data
-        },
-        { cache, cacheTTL, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to fetch mood entry')
-    }
+        return data
+      },
+      { useCache: cache, cacheKey: `mood_entry_${entryId}` }
+    )
   }
 
   /**
-   * Search mood entries by text content
+   * Search mood entries with text query
    */
-  static async searchMoodEntries(
+  async searchMoodEntries(
+    userId: string,
     query: string,
     options: {
       limit?: number
-      orderBy?: Array<{ column: string; ascending: boolean }>
+      offset?: number
       cache?: boolean
       cacheTTL?: number
       signal?: AbortSignal
     } = {}
-  ): Promise<MoodEntry[]> {
-    const { limit = 50, orderBy = [{ column: 'created_at', ascending: false }], cache = true, cacheTTL = 300000, signal } = options
+  ): Promise<{ entries: MoodEntry[]; totalCount: number }> {
+    this.validateRequired({ userId, query }, 'searchMoodEntries')
+    const { limit = 20, offset = 0, cache = true } = options
 
-    try {
-      const cacheKey = `search_mood_entries_${query}_${JSON.stringify({ limit, orderBy })}`
-      
-      return await executeOptimizedQuery(
-        cacheKey,
-        async () => {
-          let supabaseQuery = supabase
-            .from('mood_entries')
-            .select('*, media_attachments(*)')
-            .or(`notes.ilike.%${query}%,tags.cs.{"${query}"}`)
+    return this.executeQuery(
+      'searchMoodEntries',
+      async () => {
+        const { data: entries, error: entriesError, count } = await supabase
+          .from('mood_entries')
+          .select('*, media_attachments(*)', { count: 'exact' })
+          .eq('user_id', userId)
+          .or(`notes.ilike.%${query}%,tags.cs.{"${query}"}`)
+          .order('created_at', { ascending: false })
+          .range(offset, offset + limit - 1)
 
-          // Apply ordering
-          orderBy.forEach(order => {
-            supabaseQuery = supabaseQuery.order(order.column, { ascending: order.ascending })
-          })
+        if (entriesError) {
+          throw new AppError(
+            `Failed to search mood entries: ${entriesError.message}`,
+            'SUPABASE_ERROR',
+            500,
+            { query, userId, limit, offset }
+          )
+        }
 
-          // Apply limit
-          supabaseQuery = supabaseQuery.limit(limit)
-
-          const { data, error } = await supabaseQuery
-
-          if (error) {
-            throw new AppError(
-              `Failed to search mood entries: ${error.message}`,
-              ErrorType.DATABASE_ERROR,
-              error.code,
-              undefined,
-              { originalError: error, query, options }
-            )
-          }
-
-          return data || []
-        },
-        { cache, cacheTTL, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to search mood entries')
-    }
+        return {
+          entries: entries || [],
+          totalCount: count || 0
+        }
+      },
+      { useCache: cache, cacheKey: `search_mood_entries_${userId}_${query}_${limit}_${offset}` }
+    )
   }
 
   /**
    * Get media attachments for a mood entry
    */
-  static async getMediaAttachments(
+  async getMediaAttachments(
     entryId: string,
     options: {
       cache?: boolean
@@ -430,43 +346,38 @@ export class MoodEntryService {
       signal?: AbortSignal
     } = {}
   ): Promise<MediaAttachment[]> {
-    const { cache = true, cacheTTL = 300000, signal } = options // 5 min cache
+    this.validateRequired({ entryId }, 'getMediaAttachments')
+    const { cache = true } = options
 
-    try {
-      const cacheKey = `media_attachments_${entryId}`
-      
-      return await executeOptimizedQuery(
-        cacheKey,
-        async () => {
-          const { data, error } = await supabase
-            .from('media_attachments')
-            .select('*')
-            .eq('mood_entry_id', entryId)
-            .order('created_at', { ascending: true })
+    return this.executeQuery(
+      'getMediaAttachments',
+      async () => {
+        const { data, error } = await supabase
+          .from('media_attachments')
+          .select('*')
+          .eq('mood_entry_id', entryId)
+          .order('created_at', { ascending: true })
 
-          if (error) {
-            throw new AppError(
-              `Failed to fetch media attachments: ${error.message}`,
-              ErrorType.DATABASE_ERROR,
-              error.code,
-              undefined,
-              { originalError: error, entryId }
-            )
-          }
+        if (error) {
+          throw new AppError(
+            `Failed to fetch media attachments: ${error.message}`,
+            ErrorType.DATABASE_ERROR,
+            error.code,
+            undefined,
+            { originalError: error, entryId }
+          )
+        }
 
-          return data || []
-        },
-        { cache, cacheTTL, signal }
-      )
-    } catch (error) {
-      throw handleAsyncError(error, 'Failed to fetch media attachments')
-    }
+        return data || []
+      },
+      { useCache: cache, cacheKey: `media_attachments_${entryId}` }
+    )
   }
 
   /**
    * Calculate mood statistics from entries
    */
-  private static calculateMoodStats(entries: Array<{ emotion: EmotionType; intensity: number; created_at: string }>): MoodEntryStats {
+  private calculateMoodStats(entries: Array<{ emotion: EmotionType; intensity: number; created_at: string }>): MoodEntryStats {
     if (entries.length === 0) {
       return {
         totalEntries: 0,
